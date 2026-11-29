@@ -27,9 +27,10 @@
 #   actions-42 (letters, digits, . _ # -; at most 64 characters).
 #
 # stdin (deploy / rollback): line 1 registry user, line 2 a short-lived
-# read-only registry token, kept out of argv, logs and ~/.docker. Needed only
-# when the image is not on the server yet, so a rollback to a recent release
-# works while GitHub is unreachable.
+# read-only registry token, kept out of argv, logs and ~/.docker. A deploy always
+# pulls with it, so a rebuilt image for the same commit replaces the one on the
+# server. A rollback uses the image already on the server when it can, so it
+# works while GitHub and GHCR are unreachable.
 #
 # Nothing is built here: GitHub Actions builds the image
 # (ghcr.io/ryanrey08/ebudget-frontend:sha-<commit>) and this script pulls it,
@@ -114,6 +115,8 @@ main() {
 
   prev_sha=$(git rev-parse HEAD)
   prev_image=$(docker inspect --format '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || true)
+  # The image itself: a same-commit redeploy pulls a new build under the same tag.
+  prev_image_id=$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null || true)
   switching=0
 
   # The first run starts the history with what is live. Its image (built on
@@ -214,8 +217,17 @@ show_releases() {
   if [ -f "$RELEASES" ]; then tail -n 20 "$RELEASES"; fi
 }
 
+# deploy: always pulls when registry credentials are sent (CI always sends them),
+# so an image rebuilt for the same commit (say, after a build setting changed)
+# replaces the copy already on the server. Pulling an unchanged image only
+# checks its digest. rollback (or a deploy by hand without credentials) uses the
+# local image when there is one, so rollbacks work while the registry is down.
 ensure_image() {
   ref=$REMOTE_IMAGE:sha-$1
+  if [ "$action" = deploy ] && [ -n "$registry_user" ] && [ -n "$registry_token" ]; then
+    pull_image "$ref"
+    return 0
+  fi
   if docker image inspect "$ref" >/dev/null 2>&1; then
     echo "deploy: using $ref already on the server"
     return 0
@@ -223,9 +235,13 @@ ensure_image() {
   if [ -z "$registry_user" ] || [ -z "$registry_token" ]; then
     fail 2 "$ref is not on the server; send a registry user and token on stdin to pull it"
   fi
-  echo "deploy: pulling $ref"
+  pull_image "$ref"
+}
+
+pull_image() {
+  echo "deploy: pulling $1"
   printf '%s' "$registry_token" | docker login "$REGISTRY" -u "$registry_user" --password-stdin >/dev/null
-  docker pull --quiet "$ref" >/dev/null
+  docker pull --quiet "$1" >/dev/null
 }
 
 ensure_commit() {
@@ -241,6 +257,9 @@ restore_previous() {
   compose logs --tail 50 frontend >&2 || true
   git reset --quiet --hard "$prev_sha"
   if [ -n "$prev_image" ]; then
+    # Put the previous build back under its tag: a same-commit redeploy may have
+    # pulled a new image over it.
+    if [ -n "$prev_image_id" ]; then docker tag "$prev_image_id" "$prev_image" || true; fi
     FRONTEND_IMAGE=$prev_image
     export FRONTEND_IMAGE
     if compose up -d --no-build --wait --wait-timeout 180; then
