@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, CloudUpload, Database, Eye, FilePlus2, FileText, MoreHorizontal, Pencil, Plus, Search, Trash2, Wallet } from "lucide-react";
+import { BookOpenCheck, ChevronDown, CloudUpload, Database, Eye, FilePlus2, FileText, Link2, MoreHorizontal, Pencil, Plus, Search, Trash2, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -26,6 +26,10 @@ import { ROUTES } from "@/lib/constants/routes";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/utils/format";
 import { pesos } from "@/types/backend";
 import { useDeleteAppropriationLineMutation, useGetAppropriationLinesQuery } from "../../services/appropriationLinesApi";
+import { useGetAppropriationAccountQuery, useGetAppropriationAccountsQuery, useGetAppropriationAccountSummaryQuery, useGetRevisedCoaStatusQuery, useGetRevisedCoaTreeQuery } from "../../services/revisedCoaApi";
+import { LINK_STATE_TONE, rcaLabel, rcaPath, rcaStatusLabel, type AppropriationAccount } from "../../types/revisedCoa";
+import { AutoLinkAccountsModal } from "../revised-coa/AutoLinkAccountsModal";
+import { lineHeadingOptions } from "../revised-coa/headings";
 import { APPROPRIATION_LEVELS, APPROPRIATION_TYPES, type AppropriationLevel, type AppropriationLine, type AppropriationType } from "../../types/lines";
 
 export function AppropriationLinesView() {
@@ -70,6 +74,8 @@ function LinesTable() {
   const [fundSource, setFundSource] = useState("");
   const [type, setType] = useState<AppropriationType | "">("");
   const [level, setLevel] = useState<AppropriationLevel | "">("");
+  /** "", "linked", "unlinked", or the UACS code of a Revised COA classification or sub-class. */
+  const [rca, setRca] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
   const search = useDebouncedValue(searchDraft.trim(), 350);
   const [page, setPage] = useState(1);
@@ -77,8 +83,13 @@ function LinesTable() {
   const [selected, setSelected] = useState<AppropriationLine | null>(null);
   const [deleting, setDeleting] = useState<AppropriationLine | null>(null);
   const [remove] = useDeleteAppropriationLineMutation();
+  const [autoLinking, setAutoLinking] = useState(false);
+  const coa = useGetRevisedCoaStatusQuery();
+  const coaReady = !!coa.data?.available;
+  const tree = useGetRevisedCoaTreeQuery(undefined, { skip: !coaReady });
+  const headings = useMemo(() => lineHeadingOptions(tree.data ?? []), [tree.data]);
 
-  useEffect(() => setPage(1), [organization, allotmentClass, fundSource, type, level, search, perPage, fy.id]);
+  useEffect(() => setPage(1), [organization, allotmentClass, fundSource, type, level, rca, search, perPage, fy.id]);
 
   const list = useGetAppropriationLinesQuery(
     {
@@ -88,6 +99,8 @@ function LinesTable() {
       fund_source_id: fundSource ? Number(fundSource) : undefined,
       type: type || undefined,
       level: level || undefined,
+      rca_linked: rca === "linked" ? 1 : rca === "unlinked" ? 0 : undefined,
+      rca_heading: /^\d{8}$/.test(rca) ? rca : undefined,
       search: search || undefined,
       page,
       per_page: perPage,
@@ -95,6 +108,11 @@ function LinesTable() {
     { skip: !fy.id },
   );
   const total = pesos(list.data?.meta?.total_amount as string | undefined);
+  // Revised COA links of the lines on this page. Optional: the table works without them.
+  const ids = useMemo(() => list.data?.items.map((l) => l.id) ?? [], [list.data]);
+  const links = useGetAppropriationAccountsQuery({ appropriation_ids: ids, per_page: Math.max(ids.length, 1) }, { skip: !ids.length || !coa.data?.shared });
+  const linkOf = useMemo(() => new Map((links.data?.items ?? []).map((a) => [a.appropriation_id, a])), [links.data]);
+  const summary = useGetAppropriationAccountSummaryQuery({ fiscalYearId: fy.id ?? "" }, { skip: !fy.id || !coa.data?.shared });
   const editable = fy.record?.status === "open";
   const loading = fy.isLoading || (list.isFetching && !list.currentData);
 
@@ -118,6 +136,13 @@ function LinesTable() {
     { key: "allotted", header: "Allotted", align: "right", hideBelow: "md", cell: (l) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(pesos(l.allotted_amount))}</span> },
     { key: "class", header: "Class", align: "center", cell: (l) => <Badge tone="blue">{l.allotment_class?.code ?? "—"}</Badge> },
     { key: "fund", header: "Fund", hideBelow: "md", cell: (l) => <span title={l.fund_source?.description}>{l.fund_source?.code ?? "—"}</span> },
+    {
+      key: "rca",
+      header: "Revised COA Account",
+      hideBelow: "lg",
+      className: "min-w-44",
+      cell: (l) => <AccountCell account={linkOf.get(l.id)} loading={links.isFetching && !links.data} />,
+    },
     { key: "type", header: "Type", hideBelow: "wide", cell: (l) => l.type_label },
     {
       key: "actions",
@@ -149,7 +174,7 @@ function LinesTable() {
 
   return (
     <>
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+      <div className={`mb-5 grid gap-4 sm:grid-cols-2 ${summary.data ? "2xl:grid-cols-4" : "2xl:grid-cols-3"}`}>
         <StatCard label="Total Appropriations" value={formatCurrency(total)} caption={`FY ${fy.year}, matching the filters`} icon={Database} iconTone="red" loading={loading} />
         <StatCard label="Number of Lines" value={formatNumber(list.data?.total ?? 0)} caption="Appropriation lines" icon={FileText} iconTone="dark" loading={loading} />
         <StatCard
@@ -160,10 +185,20 @@ function LinesTable() {
           iconTone={editable ? "green" : "blue"}
           loading={fy.isLoading}
         />
+        {summary.data && (
+          <StatCard
+            label="Linked to Revised COA"
+            value={`${formatNumber(summary.data.linked.lines)} of ${formatNumber(summary.data.lines)}`}
+            caption={`${formatCurrency(pesos(summary.data.linked.amount))} of FY ${fy.year}'s lines`}
+            icon={BookOpenCheck}
+            iconTone={summary.data.unlinked.lines ? "amber" : "green"}
+            progress={summary.data.lines ? { value: Math.round((summary.data.linked.lines / summary.data.lines) * 100), tone: summary.data.unlinked.lines ? "amber" : "green" } : undefined}
+          />
+        )}
       </div>
 
       <Card className="mb-5 p-4">
-        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6 xl:items-end">
+        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-4 xl:items-end">
           <Filter label="Organization" id="f-org">
             <LookupSelect id="f-org" kind="organization" value={organization} onChange={setOrganization} placeholder="All" />
           </Filter>
@@ -179,6 +214,15 @@ function LinesTable() {
           <Filter label="Level" id="f-level">
             <Select id="f-level" value={level} onChange={(e) => setLevel(e.target.value as AppropriationLevel | "")} placeholder="All" options={APPROPRIATION_LEVELS} />
           </Filter>
+          <Filter label="Revised COA Account" id="f-rca">
+            <Select
+              id="f-rca"
+              value={rca}
+              onChange={(e) => setRca(e.target.value)}
+              placeholder="All"
+              options={[{ value: "linked", label: "Linked" }, { value: "unlinked", label: "Not linked" }, ...headings]}
+            />
+          </Filter>
           <Filter label="Search" id="f-search">
             <Input id="f-search" type="search" maxLength={100} value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} placeholder="No., title, codes…" leftIcon={<Search className="size-4" />} />
           </Filter>
@@ -193,6 +237,7 @@ function LinesTable() {
               setFundSource("");
               setType("");
               setLevel("");
+              setRca("");
               setSearchDraft("");
             }}
           >
@@ -204,9 +249,16 @@ function LinesTable() {
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
           <p className="text-sm text-gray-600">{fy.record ? `${fy.record.name} · ${fy.record.status}` : ""}</p>
-          <Link href={ROUTES.gaaUpload} className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
-            <CloudUpload className="size-4" /> Upload GAA
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {canManage && coaReady && editable && (
+              <Button variant="outline" size="sm" className="h-9" onClick={() => setAutoLinking(true)}>
+                <Link2 className="size-4" /> Link Revised COA accounts
+              </Button>
+            )}
+            <Link href={ROUTES.gaaUpload} className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
+              <CloudUpload className="size-4" /> Upload GAA
+            </Link>
+          </div>
         </div>
         <div className="border-t border-gray-100">
           <DataTable
@@ -218,7 +270,7 @@ function LinesTable() {
             error={list.error ?? fy.error}
             onRetry={list.refetch}
             emptyTitle="No appropriation lines"
-            emptyDescription={canManage ? "Create a line or import a GAA file." : "Adjust the filters."}
+            emptyDescription={rca || !canManage ? "Adjust the filters." : "Create a line or import a GAA file."}
             caption="Appropriation lines"
             footerRow={
               <tr className="bg-gray-50 font-semibold text-gray-900">
@@ -226,7 +278,7 @@ function LinesTable() {
                   Total of all matching lines
                 </td>
                 <td className="px-2.5 py-3 text-right tabular-nums">{formatCurrency(total)}</td>
-                <td colSpan={5} />
+                <td colSpan={6} />
               </tr>
             }
           />
@@ -239,6 +291,7 @@ function LinesTable() {
       </Card>
 
       <LineDetailModal line={selected} onClose={() => setSelected(null)} />
+      {fy.id && <AutoLinkAccountsModal open={autoLinking} scope={{ fiscal_year_id: fy.id }} onClose={() => setAutoLinking(false)} title={`Link FY ${fy.year} lines to Revised COA accounts`} />}
       <PromptDialog
         open={!!deleting}
         title={`Delete ${deleting?.appropriation_no}?`}
@@ -253,6 +306,24 @@ function LinesTable() {
         }}
       />
     </>
+  );
+}
+
+/** The line's Revised COA account, code and title together, with a badge when it needs a look. */
+function AccountCell({ account, loading }: { account: AppropriationAccount | undefined; loading: boolean }) {
+  if (!account) return <span className="text-gray-400">{loading ? "…" : "—"}</span>;
+  if (!account.link) return <span className="text-xs text-gray-500">Not linked</span>;
+  const shown = account.account ?? { uacs_code: account.link.uacs_code, code: account.link.uacs_code, name: account.link.account_title };
+  return (
+    <span>
+      <span className="block">{rcaLabel(shown)}</span>
+      {account.account && <span className="block text-xs text-gray-500">{rcaPath({ ...account.account, group_name: null })}</span>}
+      {account.state !== "current" && account.verified && (
+        <Badge tone={LINK_STATE_TONE[account.state]} className="mt-1">
+          {account.state_label}
+        </Badge>
+      )}
+    </span>
   );
 }
 
@@ -294,6 +365,7 @@ export function LineDetailModal({ line, onClose }: { line: AppropriationLine | n
           ),
         ],
         ["Remarks", line.remarks ?? "—"],
+        ["Revised COA account", <LineAccount key="rca" id={line.id} />],
       ]
     : [];
   return (
@@ -307,5 +379,45 @@ export function LineDetailModal({ line, onClose }: { line: AppropriationLine | n
         ))}
       </dl>
     </Modal>
+  );
+}
+
+/** The line's Revised COA link in the details: the account now, its headings, and what was saved when it differs. */
+function LineAccount({ id }: { id: number }) {
+  const coa = useGetRevisedCoaStatusQuery();
+  const q = useGetAppropriationAccountQuery(id, { skip: !coa.data?.shared });
+  if (coa.isLoading || q.isLoading) return <span className="text-gray-400">…</span>;
+  if (!coa.data?.shared) return <span className="text-gray-500">The Revised Chart of Accounts isn&apos;t shared with eBudget yet.</span>;
+  if (q.error || !q.data) return <span className="text-gray-500">Couldn&apos;t be read.</span>;
+  const a = q.data;
+  if (!a.link) {
+    return (
+      <span className="text-gray-600">
+        Not linked
+        {a.suggestion?.matched && a.suggestion.rca_account && (
+          <span className="block text-xs text-gray-500">Matches {rcaLabel(a.suggestion.rca_account)}. Edit the line or use “Link Revised COA accounts”.</span>
+        )}
+        {a.suggestion && !a.suggestion.matched && a.suggestion.message && <span className="block text-xs text-amber-700">{a.suggestion.message}</span>}
+      </span>
+    );
+  }
+  const now = a.account;
+  return (
+    <span className="space-y-1">
+      <span className="block font-medium">{now ? rcaLabel(now) : `${a.link.uacs_code} · ${a.link.account_title}`}</span>
+      {a.ancestors && a.ancestors.length > 0 && <span className="block text-xs text-gray-500">{a.ancestors.map((h) => h.name).join(" › ")}</span>}
+      {now && (
+        <span className="block text-xs text-gray-500">
+          {now.level_label ?? "Unleveled"} · COA status {rcaStatusLabel(now.status)}
+          {!now.is_active && " · switched off in eNGAS"}
+        </span>
+      )}
+      {a.verified && (
+        <span className="flex flex-wrap items-center gap-2">
+          <Badge tone={LINK_STATE_TONE[a.state]}>{a.state_label}</Badge>
+          {a.state !== "current" && <span className="text-xs text-gray-500">Saved as {a.link.uacs_code} · {a.link.account_title}</span>}
+        </span>
+      )}
+    </span>
   );
 }

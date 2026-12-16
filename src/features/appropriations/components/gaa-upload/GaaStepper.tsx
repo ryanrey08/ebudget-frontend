@@ -33,7 +33,12 @@ export function GaaStepper({
               <span
                 className={cn(
                   "flex size-11 shrink-0 items-center justify-center rounded-full text-base font-semibold",
-                  done || active ? "bg-brand-600 text-white shadow-[0_4px_12px_rgba(215,31,38,0.3)]" : "bg-gray-400 text-white",
+                  // Done steps are green: red reads as an error (smoke test 12/12/2026).
+                  done
+                    ? "bg-green-600 text-white shadow-[0_4px_12px_rgba(22,163,74,0.3)]"
+                    : active
+                      ? "bg-brand-600 text-white shadow-[0_4px_12px_rgba(215,31,38,0.3)]"
+                      : "bg-gray-400 text-white",
                 )}
               >
                 {done ? <Check className="size-5" strokeWidth={3} aria-hidden /> : i + 1}
@@ -49,7 +54,7 @@ export function GaaStepper({
               {i < GAA_STEPS.length - 1 && (
                 <span
                   aria-hidden
-                  className={cn("hidden h-px flex-1 xl:block", done ? "bg-brand-500" : "bg-gray-200")}
+                  className={cn("hidden h-px flex-1 xl:block", done ? "bg-green-500" : "bg-gray-200")}
                 />
               )}
             </li>

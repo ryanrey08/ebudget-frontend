@@ -18,7 +18,8 @@ export const appropriationLinesApi = api.injectEndpoints({
   endpoints: (build) => ({
     getAppropriationLines: build.query<Paginated<AppropriationLine>, AppropriationLineQuery>({
       queryFn: (q) => fromService(() => appropriationLinesService.list(q)),
-      providesTags: (result) => [LIST, ...(result?.items.map((l) => ({ type: "AppropriationLine" as const, id: String(l.id) })) ?? [])],
+      // Filterable by Revised COA account, so linking a line can change the list.
+      providesTags: (result) => [LIST, { type: "AppropriationAccount" as const, id: "LIST" }, ...(result?.items.map((l) => ({ type: "AppropriationLine" as const, id: String(l.id) })) ?? [])],
     }),
     getAppropriationLine: build.query<AppropriationLine, number>({
       queryFn: (id) => fromService(() => appropriationLinesService.get(id)),

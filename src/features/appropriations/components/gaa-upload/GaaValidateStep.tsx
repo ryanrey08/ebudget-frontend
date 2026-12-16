@@ -10,9 +10,12 @@ import { StatCard } from "@/components/shared/StatCard";
 import { FormAlert } from "@/components/forms/FormAlert";
 import { cn } from "@/lib/utils/cn";
 import { formatCurrency, formatNumber } from "@/lib/utils/format";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { pesos } from "@/types/backend";
 import { cellEdited, rowExcluded, selectGaaWizard, stepChanged, wizardReset } from "../../state/gaaWizardSlice";
+import { GaaAccountCheckPanel, type GaaCheckLine } from "../revised-coa/GaaAccountCheckPanel";
+import { formatAmountCell } from "../../gaa/cells";
 import { GAA_CELL_FIELDS, GAA_CELL_HEADINGS, type GaaCellField } from "../../types/lines";
 
 type View = "issues" | "all";
@@ -29,6 +32,20 @@ export function GaaValidateStep() {
     for (const e of report?.errors ?? []) out[e.row] = { ...out[e.row], [e.field]: e.message };
     return out;
   }, [report, importErrors]);
+
+  /** The rows to import, with the codes as corrected here, for the Revised COA check. */
+  const accountLines = useMemo<GaaCheckLine[]>(
+    () =>
+      (report?.lines ?? [])
+        .filter((l) => !excluded.includes(l.row))
+        .map((l) => ({
+          row: l.row,
+          uacs_object_code: (cells[l.row]?.uacs_object_code ?? l.uacs_object_code ?? "").trim() || null,
+          uacs_object_description: (cells[l.row]?.uacs_object_description ?? l.uacs_object_description ?? "").trim() || null,
+        })),
+    [report, cells, excluded],
+  );
+  const debouncedLines = useDebouncedValue(accountLines, 600);
 
   if (!report) return null;
   const excludedSet = new Set(excluded);
@@ -116,6 +133,8 @@ export function GaaValidateStep() {
         </div>
       </Card>
 
+      <GaaAccountCheckPanel lines={debouncedLines} />
+
       <div className="flex flex-wrap justify-between gap-2">
         <Button variant="outline" onClick={() => dispatch(wizardReset())}>
           Upload another file
@@ -130,16 +149,23 @@ export function GaaValidateStep() {
 
 function CellEditor({ row, field, value, error, disabled }: { row: number; field: GaaCellField; value: string; error?: string; disabled?: boolean }) {
   const dispatch = useAppDispatch();
+  const [editing, setEditing] = useState(false);
   const wide = field === "organization_name" || field === "uacs_object_description" || field === "program_name" || field === "remarks";
+  const amount = field === "amount";
+  // Amounts read as pesos (20,000,000.00) except while being typed; the backend drops the commas.
+  const shown = amount && !editing ? formatAmountCell(value) : (value ?? "");
   return (
     <td className="px-2 py-1.5 align-top">
       <Input
         aria-label={`Row ${row} ${GAA_CELL_HEADINGS[field].heading}`}
-        value={value ?? ""}
+        value={shown}
+        inputMode={amount ? "decimal" : undefined}
+        onFocus={amount ? () => setEditing(true) : undefined}
+        onBlur={amount ? () => setEditing(false) : undefined}
         disabled={disabled}
         invalid={!!error}
         onChange={(e) => dispatch(cellEdited({ row, field, value: e.target.value }))}
-        className={cn("h-8 px-2 text-[13px]", wide ? "min-w-44" : "min-w-24")}
+        className={cn("h-8 px-2 text-[13px]", wide ? "min-w-44" : "min-w-24", amount && "min-w-36 text-right tabular-nums")}
       />
       {error && <p className="mt-1 max-w-56 text-xs text-red-600">{error}</p>}
     </td>

@@ -13,6 +13,7 @@ import { formatNumber } from "@/lib/utils/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useSubmitGaaImportMutation } from "../../services/appropriationLinesApi";
 import { configChanged, importErrorsReceived, importQueued, selectGaaWizard, stepChanged, type GaaWizardState } from "../../state/gaaWizardSlice";
+import { cellsForSubmit } from "../../gaa/cells";
 import { APPROPRIATION_LEVELS, type AppropriationLevel, type GaaImportInput } from "../../types/lines";
 
 const CONFIG_FIELDS = ["level", "legal_reference", "title", "effectivity_date", "expiry_date", "source_name", "lines"];
@@ -27,7 +28,7 @@ export function GaaConfigureStep() {
   if (!report) return null;
 
   const excludedSet = new Set(excluded);
-  const lines = report.lines.filter((l) => !excludedSet.has(l.row)).map((l) => ({ row: l.row, cells: cells[l.row] ?? l.cells }));
+  const lines = report.lines.filter((l) => !excludedSet.has(l.row)).map((l) => ({ row: l.row, cells: cellsForSubmit(cells[l.row] ?? l.cells) }));
 
   const run = async () => {
     const local: Record<string, string> = {};

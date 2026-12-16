@@ -37,6 +37,8 @@ export const api = createApi({
     "User",
     "Role",
     "ReportShare",
+    "RevisedCoaAccount",
+    "AppropriationAccount",
   ],
   keepUnusedDataFor: 300,
   endpoints: () => ({}),

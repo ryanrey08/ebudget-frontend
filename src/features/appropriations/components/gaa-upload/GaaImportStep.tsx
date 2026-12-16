@@ -13,6 +13,9 @@ import { formatCurrency, formatDateTime, formatNumber } from "@/lib/utils/format
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { pesos } from "@/types/backend";
 import { useGetGaaImportQuery } from "../../services/appropriationLinesApi";
+import { useGetRevisedCoaStatusQuery } from "../../services/revisedCoaApi";
+import { AutoLinkAccountsModal } from "../revised-coa/AutoLinkAccountsModal";
+import { ImportedAccountsNotice } from "../revised-coa/ImportedAccountsNotice";
 import { importErrorsReceived, selectGaaWizard, wizardReset, type GaaWizardState } from "../../state/gaaWizardSlice";
 
 const POLL_MS = 2000;
@@ -22,6 +25,8 @@ export function GaaImportStep() {
   const dispatch = useAppDispatch();
   const { importId, report, excluded } = useAppSelector(selectGaaWizard);
   const [polling, setPolling] = useState(true);
+  const [linking, setLinking] = useState(false);
+  const coa = useGetRevisedCoaStatusQuery();
   const query = useGetGaaImportQuery(importId ?? "", { skip: !importId, pollingInterval: polling ? POLL_MS : 0, skipPollingIfUnfocused: false });
   const imp = query.data;
   // Stop polling once the job finished.
@@ -96,6 +101,8 @@ export function GaaImportStep() {
           </div>
         )}
 
+        {imp?.status === "completed" && coa.data?.available && <ImportedAccountsNotice importId={imp.id} imported={imp.imported_count ?? 0} onReview={() => setLinking(true)} />}
+
         {finished && (
           <div className="flex flex-wrap justify-end gap-2">
             {imp.status === "failed" && imp.errors?.length ? (
@@ -114,6 +121,9 @@ export function GaaImportStep() {
           </div>
         )}
       </CardBody>
+      {imp?.status === "completed" && (
+        <AutoLinkAccountsModal open={linking} scope={{ appropriation_import_id: imp.id }} onClose={() => setLinking(false)} title="Link the imported lines to Revised COA accounts" />
+      )}
     </Card>
   );
 }

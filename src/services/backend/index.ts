@@ -10,3 +10,4 @@ export { allotmentRecordsService } from "./allotments.service";
 export { approvalWorkflowsService, approvalRequestsService } from "./approvals.service";
 export { agencyProfileService, signatoriesService } from "./administration.service";
 export { accessService, reportSharingService } from "./access.service";
+export { revisedCoaService, appropriationAccountsService, uacsObjectAccountsService } from "./revised-coa.service";

@@ -131,6 +131,14 @@ export interface AllotmentClassQuery extends CodeListQuery {
   registry_code?: AllotmentRegistryCode;
 }
 
+/** How a UACS object compares with the Revised COA account of its code (AccountMatcher). */
+export type UacsObjectRcaMatch = "matched" | "title_mismatch" | "not_found" | "heading" | "inactive";
+
+export interface UacsObjectQuery extends CodeListQuery {
+  /** 409 while the Revised COA isn't shared with eBudget or synced. */
+  rca_match?: UacsObjectRcaMatch;
+}
+
 export interface FundSourceInput {
   code?: string;
   description?: string;

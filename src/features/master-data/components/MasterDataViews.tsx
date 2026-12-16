@@ -15,32 +15,27 @@ import {
   useCreateFundSourceMutation,
   useCreateOrganizationMutation,
   useCreatePrexcItemMutation,
-  useCreateUacsObjectMutation,
   useDeleteAllotmentClassRecordMutation,
   useDeleteFiscalYearMutation,
   useDeleteFundSourceMutation,
   useDeleteOrganizationMutation,
   useDeletePrexcItemMutation,
-  useDeleteUacsObjectMutation,
   useGetAllotmentClassRecordQuery,
   useGetAllotmentClassRecordsQuery,
   useGetFiscalYearQuery,
   useGetFundSourceQuery,
   useGetOrganizationQuery,
   useGetPrexcItemQuery,
-  useGetUacsObjectQuery,
   useGetFiscalYearsQuery,
   useGetFundSourcesQuery,
   useGetOrganizationsQuery,
   useGetPrexcItemsQuery,
-  useGetUacsObjectsQuery,
   useTransitionFiscalYearMutation,
   useUpdateAllotmentClassRecordMutation,
   useUpdateFiscalYearMutation,
   useUpdateFundSourceMutation,
   useUpdateOrganizationMutation,
   useUpdatePrexcItemMutation,
-  useUpdateUacsObjectMutation,
 } from "../services/masterDataApi";
 import {
   ALLOTMENT_REGISTRY_CODES,
@@ -56,23 +51,22 @@ import {
   type Organization,
   type PrexcItem,
   type PrexcItemQuery,
-  type UacsObject,
 } from "../types";
 
 /* The generic manager types its hooks loosely; each config passes the typed RTK hooks. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const loose = <T,>(hook: T) => hook as any;
+export const loose = <T,>(hook: T) => hook as any;
 
-const activeColumn = <T extends { is_active: boolean }>() => ({
+export const activeColumn = <T extends { is_active: boolean }>() => ({
   key: "active",
   header: "Status",
   align: "center" as const,
   cell: (r: T) => <StatusBadge status={r.is_active ? "Active" : "Inactive"} />,
 });
 
-const activeField: FieldDef = { name: "is_active", label: "Active", type: "checkbox", hint: "inactive records stay listed but can't be used on new lines" };
+export const activeField: FieldDef = { name: "is_active", label: "Active", type: "checkbox", hint: "inactive records stay listed but can't be used on new lines" };
 
-const codeListQuery = ({ page, per_page, search, active }: { page: number; per_page: number; search: string; active: "" | "1" | "0" }): CodeListQuery => ({
+export const codeListQuery = ({ page, per_page, search, active }: { page: number; per_page: number; search: string; active: "" | "1" | "0" }): CodeListQuery => ({
   page,
   per_page,
   search: search || undefined,
@@ -138,36 +132,6 @@ const organizationsConfig: ResourceConfig<Organization, CodeListQuery> = {
   rowLabel: (r) => r.code,
 };
 export const OrganizationsView = () => <ResourceManager config={organizationsConfig} />;
-
-/* ── UACS objects ───────────────────────────────────────────────────────── */
-
-const uacsConfig: ResourceConfig<UacsObject, CodeListQuery> = {
-  title: "UACS Objects",
-  description: "Object codes of the Unified Accounts Code Structure (UACS_OBJ_CD / UACS_OBJ_DSC).",
-  singular: "UACS object",
-  permissions: { view: "uacs_objects.view", manage: "uacs_objects.manage" },
-  useList: useGetUacsObjectsQuery,
-  useCreate: loose(useCreateUacsObjectMutation),
-  useUpdate: loose(useUpdateUacsObjectMutation),
-  useDelete: loose(useDeleteUacsObjectMutation),
-  useGet: useGetUacsObjectQuery,
-  columns: [
-    { key: "code", header: "Object Code", cell: (r) => <span className="font-medium tabular-nums">{r.code}</span> },
-    { key: "description", header: "Description", cell: (r) => r.description },
-    activeColumn<UacsObject>(),
-  ],
-  fields: [
-    { name: "code", label: "Object code", type: "text", required: true, max: 20 },
-    { name: "description", label: "Description", type: "text", required: true, max: 255, wide: true },
-    activeField,
-  ],
-  toForm: (r) => ({ code: r.code, description: r.description, is_active: r.is_active }),
-  buildQuery: codeListQuery,
-  search: { placeholder: "Code or description" },
-  activeFilter: true,
-  rowLabel: (r) => r.code,
-};
-export const UacsObjectsView = () => <ResourceManager config={uacsConfig} />;
 
 /* ── Allotment classes ──────────────────────────────────────────────────── */
 

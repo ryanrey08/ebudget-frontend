@@ -23,6 +23,9 @@ import { ROUTES } from "@/lib/constants/routes";
 import { formatCurrency } from "@/lib/utils/format";
 import { pesos, toPesoString } from "@/types/backend";
 import { useCreateAppropriationLineMutation, useGetAppropriationLineQuery, useUpdateAppropriationLineMutation } from "../../services/appropriationLinesApi";
+import { useGetAppropriationAccountQuery, useLinkAppropriationAccountMutation, useUnlinkAppropriationAccountMutation } from "../../services/revisedCoaApi";
+import type { AppropriationAccount } from "../../types/revisedCoa";
+import { RevisedCoaAccountPicker, type PickedAccount } from "../revised-coa/RevisedCoaAccountPicker";
 import { APPROPRIATION_LEVELS, APPROPRIATION_TYPES, type AppropriationLine, type AppropriationLineInput } from "../../types/lines";
 
 interface Values {
@@ -87,18 +90,30 @@ export function AppropriationLineFormView({ lineId }: { lineId?: number }) {
 
 function EditLine({ id }: { id: number }) {
   const line = useGetAppropriationLineQuery(id);
+  // The account link is optional: if it can't be read the line still edits.
+  const account = useGetAppropriationAccountQuery(id);
   if (line.error) return <ErrorState error={line.error} onRetry={line.refetch} />;
-  if (!line.data) return <Skeleton className="h-96 w-full" />;
-  return <LineForm line={line.data} />;
+  if (!line.data || account.isLoading) return <Skeleton className="h-96 w-full" />;
+  return <LineForm line={line.data} account={account.data ?? null} />;
 }
 
-function LineForm({ line }: { line?: AppropriationLine }) {
+function linkedAccount(account: AppropriationAccount | null | undefined): PickedAccount | null {
+  const link = account?.link;
+  return link ? { rcaAccountId: link.rca_account_id, label: `${link.uacs_code} · ${link.account_title}` } : null;
+}
+
+function LineForm({ line, account: savedAccount }: { line?: AppropriationLine; account?: AppropriationAccount | null }) {
   const router = useRouter();
   const notify = useNotify();
   const fy = useBackendFiscalYear();
   const [create, createState] = useCreateAppropriationLineMutation();
   const [update, updateState] = useUpdateAppropriationLineMutation();
-  const busy = createState.isLoading || updateState.isLoading;
+  const [linkAccount, linkState] = useLinkAppropriationAccountMutation();
+  const [unlinkAccount, unlinkState] = useUnlinkAppropriationAccountMutation();
+  const busy = createState.isLoading || updateState.isLoading || linkState.isLoading || unlinkState.isLoading;
+  const initialAccount = useMemo(() => linkedAccount(savedAccount), [savedAccount]);
+  const [account, setAccount] = useState<PickedAccount | null>(initialAccount);
+  const [uacsLabel, setUacsLabel] = useState<{ value: string; label: string } | null>(null);
   const initial = useMemo<Values>(
     () =>
       line
@@ -136,6 +151,35 @@ function LineForm({ line }: { line?: AppropriationLine }) {
   const set = <K extends keyof Values>(name: K, value: Values[K]) => {
     setValues((v) => ({ ...v, [name]: value }));
     setErrors(({ [name]: _drop, ...rest }) => rest);
+  };
+
+  /** Choosing an account sets the line's UACS object to the one it matches. */
+  const pickAccount = (picked: PickedAccount | null) => {
+    setAccount(picked);
+    setErrors(({ rca_account_id: _drop, ...rest }) => rest);
+    if (picked?.uacsObjectId && String(picked.uacsObjectId) !== values.uacs_object_id) {
+      set("uacs_object_id", String(picked.uacsObjectId));
+      setUacsLabel({ value: String(picked.uacsObjectId), label: picked.uacsObjectLabel ?? "" });
+    }
+  };
+
+  /** Another UACS object no longer fits the chosen account. */
+  const pickUacsObject = (value: string) => {
+    set("uacs_object_id", value);
+    if (account && String(account.uacsObjectId ?? "") !== value) setAccount(null);
+  };
+
+  /** Saves the account link when it changed. Returns false (and says why) when the backend refused it. */
+  const saveAccount = async (appropriationId: number): Promise<boolean> => {
+    if ((account?.rcaAccountId ?? null) === (initialAccount?.rcaAccountId ?? null)) return true;
+    try {
+      if (account) await linkAccount({ appropriationId, rcaAccountId: account.rcaAccountId }).unwrap();
+      else await unlinkAccount(appropriationId).unwrap();
+      return true;
+    } catch (err) {
+      notify("warning", "Saved, but the Revised COA account wasn't updated", getErrorMessage(err));
+      return false;
+    }
   };
 
   const validate = (): Record<string, string> => {
@@ -189,12 +233,15 @@ function LineForm({ line }: { line?: AppropriationLine }) {
     try {
       if (line) {
         const input = toInput();
-        if (!Object.keys(input).length) return router.push(ROUTES.appropriations);
-        const saved = await update({ id: line.id, input }).unwrap();
-        notify("success", "Appropriation updated", saved.appropriation_no);
+        if (Object.keys(input).length) {
+          const saved = await update({ id: line.id, input }).unwrap();
+          notify("success", "Appropriation updated", saved.appropriation_no);
+        }
+        if (!(await saveAccount(line.id))) return router.push(ROUTES.editAppropriation(line.id));
       } else {
         const saved = await create(toInput()).unwrap();
         notify("success", "Appropriation created", saved.appropriation_no);
+        if (!(await saveAccount(saved.id))) return router.push(ROUTES.editAppropriation(saved.id));
       }
       router.push(ROUTES.appropriations);
     } catch (err) {
@@ -252,18 +299,38 @@ function LineForm({ line }: { line?: AppropriationLine }) {
       <Card>
         <CardHeader title="Line" description="Only active records can be chosen. A PAP that is a heading can't take amounts." />
         <CardBody className="grid gap-4 md:grid-cols-2">
+          <FormField
+            label="Revised COA account"
+            htmlFor="rca_account_id"
+            error={errors.rca_account_id}
+            className="md:col-span-2"
+            hint={
+              allotted
+                ? "Only accounts with this line's UACS code."
+                : "Optional. Choosing an account sets the UACS object below to the one with the same code and title."
+            }
+          >
+            <RevisedCoaAccountPicker
+              id="rca_account_id"
+              value={account}
+              onChange={pickAccount}
+              uacsCode={allotted ? line?.uacs_object?.code : undefined}
+              invalid={!!errors.rca_account_id}
+            />
+          </FormField>
           {REFS.map((r) => {
             const rel = line?.[r.relation] as { id: number; code: string; name?: string; description?: string } | undefined;
+            const current = r.name === "uacs_object_id" && uacsLabel && uacsLabel.value === values.uacs_object_id ? uacsLabel : rel ? { value: String(rel.id), label: `${rel.code} – ${rel.name ?? rel.description ?? ""}` } : null;
             return (
               <FormField key={r.name} label={r.label} htmlFor={r.name} error={errors[r.name]} required>
                 <LookupSelect
                   id={r.name}
                   kind={r.kind}
                   value={String(values[r.name])}
-                  onChange={(v) => set(r.name, v as never)}
+                  onChange={(v) => (r.name === "uacs_object_id" ? pickUacsObject(v) : set(r.name, v as never))}
                   invalid={!!errors[r.name]}
                   disabled={allotted && LOCKED_WHEN_ALLOTTED.includes(r.name)}
-                  current={rel ? { value: String(rel.id), label: `${rel.code} – ${rel.name ?? rel.description ?? ""}` } : null}
+                  current={current}
                 />
               </FormField>
             );

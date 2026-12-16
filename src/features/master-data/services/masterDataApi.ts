@@ -20,6 +20,7 @@ import type {
   PrexcItemQuery,
   UacsObject,
   UacsObjectInput,
+  UacsObjectQuery,
 } from "../types";
 
 type Tag = "FiscalYear" | "PrexcItem" | "FundSource" | "Organization" | "BackendAllotmentClass" | "UacsObject";
@@ -30,6 +31,12 @@ const listTags = <T extends { id: string | number }>(type: Tag) => (result: Pagi
 
 /** Appropriation lines show master-data codes, so edits refresh them too. */
 const LINES = { type: "AppropriationLine" as const, id: "LIST" };
+
+/** What depends on which UACS objects exist and their titles: the Revised COA accounts a line can take, and its link's state. */
+const RCA = [
+  { type: "RevisedCoaAccount" as const, id: "LIST" },
+  { type: "AppropriationAccount" as const, id: "LIST" },
+];
 
 /** RTK Query cache for the backend's master data (src/services/backend/master-data.service.ts). */
 export const masterDataApi = api.injectEndpoints({
@@ -159,21 +166,21 @@ export const masterDataApi = api.injectEndpoints({
       queryFn: (id) => fromService(() => masterDataService.uacsObjects.get(id)),
       providesTags: (_r, _e, id) => [{ type: "UacsObject", id: String(id) }],
     }),
-    getUacsObjects: build.query<Paginated<UacsObject>, CodeListQuery>({
+    getUacsObjects: build.query<Paginated<UacsObject>, UacsObjectQuery>({
       queryFn: (q) => fromService(() => masterDataService.uacsObjects.list(q)),
       providesTags: listTags("UacsObject"),
     }),
     createUacsObject: build.mutation<UacsObject, UacsObjectInput>({
       queryFn: (input) => fromService(() => masterDataService.uacsObjects.create(input)),
-      invalidatesTags: [{ type: "UacsObject", id: "LIST" }],
+      invalidatesTags: [{ type: "UacsObject", id: "LIST" }, ...RCA],
     }),
     updateUacsObject: build.mutation<UacsObject, { id: number; input: UacsObjectInput }>({
       queryFn: ({ id, input }) => fromService(() => masterDataService.uacsObjects.update(id, input)),
-      invalidatesTags: (_r, _e, { id }) => [{ type: "UacsObject", id: "LIST" }, { type: "UacsObject", id: String(id) }, LINES],
+      invalidatesTags: (_r, _e, { id }) => [{ type: "UacsObject", id: "LIST" }, { type: "UacsObject", id: String(id) }, LINES, ...RCA],
     }),
     deleteUacsObject: build.mutation<null, number>({
       queryFn: (id) => fromService(() => masterDataService.uacsObjects.remove(id)),
-      invalidatesTags: [{ type: "UacsObject", id: "LIST" }],
+      invalidatesTags: [{ type: "UacsObject", id: "LIST" }, ...RCA],
     }),
   }),
 });

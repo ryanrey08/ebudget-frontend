@@ -88,6 +88,10 @@ export interface AppropriationLineQuery extends BackendPageQuery {
   allotment_class_id?: number;
   /** 1: lines that can still take a release; 0: fully released ones. */
   has_balance?: 0 | 1;
+  /** 1: lines linked to a Revised COA account; 0: lines without one. */
+  rca_linked?: 0 | 1;
+  /** Lines linked under this Revised COA heading: the 8-digit UACS code of a classification, sub-class or group. */
+  rca_heading?: string;
   search?: string;
 }
 

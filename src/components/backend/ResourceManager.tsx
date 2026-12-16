@@ -43,7 +43,7 @@ export interface FieldDef {
   wide?: boolean;
 }
 
-type FormValues = Record<string, string | boolean>;
+export type FormValues = Record<string, string | boolean>;
 
 interface QueryResult<T> {
   data?: Paginated<T>;
@@ -90,6 +90,10 @@ export interface ResourceConfig<T extends { id: string | number }, Q extends obj
   toInput?: (values: FormValues, mode: "create" | "edit", original?: T) => Record<string, unknown>;
   /** Initial values of the create form. */
   createDefaults?: FormValues;
+  /** Extra buttons beside "Add" (shown to managers). */
+  toolbar?: ReactNode;
+  /** Content above the form's fields; `set` fills a field. */
+  formExtra?: (form: { mode: "create" | "edit"; row?: T; values: FormValues; set: (name: string, value: string | boolean) => void }) => ReactNode;
 }
 
 const emptyValue = (f: FieldDef) => (f.type === "checkbox" ? f.name === "is_active" : "");
@@ -216,9 +220,12 @@ function ResourceTable<T extends { id: string | number }, Q extends object>({ co
             </div>
           )}
           {canManage && (
-            <Button className="ml-auto" onClick={() => setEditing({ mode: "create" })}>
-              <Plus className="size-4" /> Add {config.singular}
-            </Button>
+            <div className="ml-auto flex flex-wrap gap-2">
+              {config.toolbar}
+              <Button onClick={() => setEditing({ mode: "create" })}>
+                <Plus className="size-4" /> Add {config.singular}
+              </Button>
+            </div>
           )}
         </div>
       </Card>
@@ -397,6 +404,7 @@ function ResourceForm<T extends { id: string | number }, Q extends object>({
             <FormAlert>{general.message}</FormAlert>
           </div>
         )}
+        {config.formExtra && <div className="sm:col-span-2">{config.formExtra({ mode, row, values, set })}</div>}
         {fields.map((f) => {
           const id = `field-${f.name}`;
           const err = errors[f.name];

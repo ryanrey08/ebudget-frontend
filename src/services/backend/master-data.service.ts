@@ -18,6 +18,7 @@ import type {
   PrexcItemQuery,
   UacsObject,
   UacsObjectInput,
+  UacsObjectQuery,
 } from "@/features/master-data/types";
 import { backend, compact } from "./http";
 
@@ -43,7 +44,7 @@ export const masterDataService = {
   fundSources: crud<FundSource, CodeListQuery, FundSourceInput, number>(BACKEND.fundSources, BACKEND.fundSource),
   organizations: crud<Organization, CodeListQuery, OrganizationInput, number>(BACKEND.organizations, BACKEND.organization),
   allotmentClasses: crud<AllotmentClassRecord, AllotmentClassQuery, AllotmentClassInput, number>(BACKEND.allotmentClasses, BACKEND.allotmentClass),
-  uacsObjects: crud<UacsObject, CodeListQuery, UacsObjectInput, number>(BACKEND.uacsObjects, BACKEND.uacsObject),
+  uacsObjects: crud<UacsObject, UacsObjectQuery, UacsObjectInput, number>(BACKEND.uacsObjects, BACKEND.uacsObject),
 };
 
 export type MasterDataService = typeof masterDataService;
