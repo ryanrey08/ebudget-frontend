@@ -13,7 +13,6 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { DataTable, type Column } from "@/components/tables/DataTable";
 import { ErrorState } from "@/components/shared/ErrorState";
-import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { AmountInput } from "@/components/forms/AmountInput";
 import { FormAlert } from "@/components/forms/FormAlert";
@@ -44,6 +43,7 @@ import {
 } from "../../services/allotmentRecordsApi";
 import type { AllotmentAttachment, AllotmentRecord, AllotmentRelease, ReleaseInput } from "../../types/records";
 import { ReleaseFields, emptyRelease, validateRelease, type ReleaseValues } from "./ReleaseFields";
+import { AllotmentInfoCard, AppropriationBalanceCard, ApprovalPathCard, AuditTrailCard, ValidationChecklistCard, useTrackedApproval } from "./AllotmentReviewCards";
 
 const DOC_TYPES = ["application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/jpeg", "image/png"];
 
@@ -103,7 +103,6 @@ function Detail({ id }: { id: string }) {
   const openRelease = releases.find((r) => r.status === "draft" || r.status === "pending" || r.status === "rejected");
   const pendingApproval = releases.find((r) => r.status === "pending" && r.approval)?.approval;
   const neverSubmitted = a.status === "draft" && releases.every((r) => r.status === "draft" && !r.approval);
-  const line = a.appropriation;
 
   const releaseColumns: Column<AllotmentRelease>[] = [
     { key: "tranche", header: "Tranche", cell: (r) => <span className="font-medium text-gray-900">{r.tranche_label}</span> },
@@ -156,8 +155,12 @@ function Detail({ id }: { id: string }) {
   return (
     <>
       <PageHeader
-        title={a.allotment_no}
-        description={a.purpose}
+        title={pendingApproval?.current_step ? pendingApproval.current_step.name : a.allotment_no}
+        description={
+          pendingApproval?.current_step
+            ? `${a.allotment_no}: review the allotment details, verify compliance, and approve or reject.`
+            : a.purpose
+        }
         extraCrumbs={[a.allotment_no]}
         actions={
           editable ? (
@@ -191,56 +194,16 @@ function Detail({ id }: { id: string }) {
         </FormAlert>
       )}
 
-      <div className="my-5 grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-        <StatCard label="Allotment Amount" value={formatCurrency(pesos(a.amount))} caption={a.status_label} icon={FileText} iconTone="red" />
-        <StatCard label="Released" value={formatCurrency(pesos(a.released_amount))} caption="Approved tranches" icon={FileText} iconTone="green" />
-        <StatCard label="Pending Approval" value={formatCurrency(pesos(a.pending_amount))} caption="Reserved until decided" icon={FileText} iconTone="blue" />
-        <StatCard label="Remaining to Release" value={formatCurrency(pesos(a.unreleased_amount))} caption={a.next_tranche_label ? `Next: ${a.next_tranche_label}` : "Nothing left"} icon={FileText} iconTone="dark" />
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="space-y-5">
-          <Card className="overflow-hidden">
-            <CardHeader title="Tranches" description="One open tranche at a time. Each is approved on its own." />
-            <div className="mt-3 border-t border-gray-100">
-              <DataTable dense columns={releaseColumns} rows={releases} rowKey={(r) => r.id} emptyTitle="No tranches" caption="Tranches" />
-            </div>
-          </Card>
-          {pendingApproval && <ApprovalRequestPanel requestId={pendingApproval.id} compact />}
-          <DocumentsCard allotment={a} canEdit={canManage && !cancelled} onDelete={(doc) => setDialog({ kind: "deleteDoc", doc })} />
-        </div>
-        <Card>
-          <CardHeader title="Appropriation line" />
-          <CardBody>
-            {line ? (
-              <dl className="space-y-1.5 text-sm">
-                {(
-                  [
-                    ["Appropriation", line.appropriation_no],
-                    ["Title", line.title ?? "—"],
-                    ["Organization", line.organization ? `${line.organization.code} – ${line.organization.name}` : "—"],
-                    ["PAP", line.prexc_item ? `${line.prexc_item.code} – ${line.prexc_item.description}` : "—"],
-                    ["UACS object", line.uacs_object ? `${line.uacs_object.code} – ${line.uacs_object.description}` : "—"],
-                    ["Fund source", line.fund_source ? `${line.fund_source.code} – ${line.fund_source.description}` : "—"],
-                    ["Allotment class", line.allotment_class ? `${line.allotment_class.code} (${line.allotment_class.registry_code})` : "—"],
-                    ["Period", `${formatDate(line.effectivity_date)} – ${line.expiry_date ? formatDate(line.expiry_date) : "no set end"}`],
-                    ["Line amount", formatCurrency(pesos(line.amount))],
-                    ["Created by", a.created_by?.name ?? "—"],
-                    ["Created", formatDateTime(a.created_at)],
-                  ] as [string, string][]
-                ).map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3">
-                    <dt className="text-gray-500">{k}</dt>
-                    <dd className="text-right text-gray-900">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-sm text-gray-500">Line #{a.appropriation_id}</p>
-            )}
-          </CardBody>
+      <Review allotment={a}>
+        <Card className="overflow-hidden">
+          <CardHeader title="Tranches" description="One open tranche at a time. Each is approved on its own." />
+          <div className="mt-3 border-t border-gray-100">
+            <DataTable dense columns={releaseColumns} rows={releases} rowKey={(r) => r.id} emptyTitle="No tranches" caption="Tranches" />
+          </div>
         </Card>
-      </div>
+        <DocumentsCard allotment={a} canEdit={canManage && !cancelled} onDelete={(doc) => setDialog({ kind: "deleteDoc", doc })} />
+        {pendingApproval && <ApprovalRequestPanel requestId={pendingApproval.id} compact />}
+      </Review>
 
       {dialog?.kind === "edit" && <EditAllotmentModal allotment={a} onClose={() => setDialog(null)} />}
       {dialog?.kind === "release" && <ReleaseModal allotment={a} release={dialog.release} onClose={() => setDialog(null)} />}
@@ -322,6 +285,30 @@ function Detail({ id }: { id: string }) {
         }}
       />
     </>
+  );
+}
+
+/** The review layout (Canva p.11–13): approval path, details on the left, balance, checklist and history on the right. */
+function Review({ allotment, children }: { allotment: AllotmentRecord; children: React.ReactNode }) {
+  const { release, request, loading } = useTrackedApproval(allotment);
+  return (
+    <div className="mt-5 space-y-5">
+      <ApprovalPathCard allotment={allotment} release={release} request={request} loading={loading} />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+        <div className="min-w-0 space-y-5">
+          <AllotmentInfoCard allotment={allotment} release={release} />
+          {children}
+        </div>
+        {/* Tablets: balance and checklist side by side; phones and wide screens: one column. */}
+        <div className="grid gap-5 md:grid-cols-2 md:items-start xl:grid-cols-1">
+          <AppropriationBalanceCard allotment={allotment} />
+          <ValidationChecklistCard allotment={allotment} release={release} />
+          <div className="md:col-span-2 xl:col-span-1">
+            <AuditTrailCard allotment={allotment} release={release} request={request} />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -453,7 +440,7 @@ function DocumentsCard({ allotment, canEdit, onDelete }: { allotment: AllotmentR
   return (
     <Card>
       <CardHeader
-        title="Supporting documents"
+        title={`Supporting Documents (${docs.length})`}
         description="PDF, .xlsx, JPEG or PNG; up to 5 MB each and 20 per allotment. They can be removed only while the allotment is a draft."
         action={
           canEdit ? (
@@ -466,31 +453,55 @@ function DocumentsCard({ allotment, canEdit, onDelete }: { allotment: AllotmentR
           ) : undefined
         }
       />
-      <CardBody>
+      <CardBody className="px-0 pb-2">
         {docs.length ? (
-          <ul className="divide-y divide-gray-100">
-            {docs.map((d) => (
-              <li key={d.id} className="flex items-center gap-3 py-2.5 text-sm">
-                <FileText className="size-5 shrink-0 text-gray-400" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-gray-900">{d.original_name}</span>
-                  <span className="text-xs text-gray-500">
-                    {formatFileSize(d.size)} · {formatDateTime(d.created_at)}
-                  </span>
-                </span>
-                <Button variant="ghost" size="sm" onClick={() => download(d)} aria-label={`Download ${d.original_name}`}>
-                  <Download className="size-4" />
-                </Button>
-                {canEdit && removable && (
-                  <Button variant="ghost" size="sm" onClick={() => onDelete(d)} aria-label={`Remove ${d.original_name}`}>
-                    <Trash2 className="size-4 text-red-600" />
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm sm:min-w-[560px]">
+              <thead>
+                <tr className="border-y border-gray-100 bg-gray-50 text-left text-gray-700">
+                  <th className="hidden px-3 py-2 pl-5 font-semibold sm:table-cell">#</th>
+                  <th className="px-3 py-2 pl-4 font-semibold sm:pl-3">File Name</th>
+                  <th className="hidden px-3 py-2 font-semibold sm:table-cell">File Type</th>
+                  <th className="hidden px-3 py-2 font-semibold sm:table-cell">File Size</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">Date Uploaded</th>
+                  <th className="px-3 py-2 pr-4 text-center font-semibold sm:pr-5">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {docs.map((d, i) => (
+                  <tr key={d.id}>
+                    <td className="hidden px-3 py-2 pl-5 text-gray-500 sm:table-cell">{i + 1}</td>
+                    <td className="max-w-0 px-3 py-2 pl-4 sm:max-w-none sm:pl-3">
+                      <span className="flex items-center gap-2">
+                        <FileText className={`size-5 shrink-0 ${/pdf/.test(d.mime_type) ? "text-red-600" : /sheet|excel/.test(d.mime_type) ? "text-green-600" : "text-gray-400"}`} aria-hidden />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-gray-900" title={d.original_name}>{d.original_name}</span>
+                          <span className="block text-xs text-gray-500 md:hidden">
+                            {formatFileSize(d.size)} · {formatDateTime(d.created_at)}
+                          </span>
+                        </span>
+                      </span>
+                    </td>
+                    <td className="hidden px-3 py-2 text-gray-600 uppercase sm:table-cell">{d.original_name.split(".").pop()}</td>
+                    <td className="hidden px-3 py-2 text-gray-600 sm:table-cell">{formatFileSize(d.size)}</td>
+                    <td className="hidden px-3 py-2 whitespace-nowrap text-gray-600 md:table-cell">{formatDateTime(d.created_at)}</td>
+                    <td className="w-px px-3 py-2 pr-4 text-center whitespace-nowrap sm:pr-5">
+                      <Button variant="ghost" size="sm" onClick={() => download(d)} aria-label={`Download ${d.original_name}`}>
+                        <Download className="size-4" />
+                      </Button>
+                      {canEdit && removable && (
+                        <Button variant="ghost" size="sm" onClick={() => onDelete(d)} aria-label={`Remove ${d.original_name}`}>
+                          <Trash2 className="size-4 text-red-600" />
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <p className="text-sm text-gray-500">No documents yet.</p>
+          <p className="px-5 text-sm text-gray-500">No documents yet.</p>
         )}
       </CardBody>
     </Card>

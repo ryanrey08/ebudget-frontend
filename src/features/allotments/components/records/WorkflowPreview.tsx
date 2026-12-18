@@ -48,3 +48,48 @@ export function WorkflowPreview() {
     </Card>
   );
 }
+
+/** The approval path as a horizontal stepper (Canva p.10 "Approval Workflow"): who prepares it, then the active workflow's steps, then Released. */
+export function WorkflowStepper({ preparedBy }: { preparedBy?: string }) {
+  const canView = useCan("approval_workflows.view");
+  const workflows = useGetApprovalWorkflowsQuery({ module: "allotment", is_active: 1 }, { skip: !canView });
+  const active = workflows.data?.items[0];
+  if (canView && workflows.isLoading) return <Skeleton className="h-20 w-full" />;
+  const steps = [
+    { key: "prepared", title: "Prepared by", sub: preparedBy ?? "Budget Officer" },
+    ...(active?.steps ?? []).map((s) => ({ key: s.id, title: s.name, sub: s.user.name })),
+    { key: "released", title: "Released", sub: "" },
+  ];
+  return (
+    <div>
+      {/* Phones: a vertical list; wider: horizontal. */}
+      <ol className="flex flex-col pb-1 sm:flex-row sm:items-start sm:overflow-x-auto">
+        {steps.map((s, i) => (
+          <li key={s.key} className="relative flex gap-3 pb-3 last:pb-0 sm:min-w-28 sm:flex-1 sm:flex-col sm:items-center sm:gap-0 sm:px-2 sm:pb-0 sm:text-center">
+            {i > 0 && <span aria-hidden className={`absolute top-3.5 right-1/2 hidden h-px w-full sm:block ${i === 1 ? "bg-brand-300" : "bg-gray-200"}`} />}
+            {i < steps.length - 1 && <span aria-hidden className="absolute top-7 left-[13px] h-[calc(100%-1.75rem)] w-px bg-gray-200 sm:hidden" />}
+            <span
+              className={`relative flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold ${i === 0 ? "border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white text-gray-600"}`}
+            >
+              {i + 1}
+            </span>
+            <span className="flex min-w-0 flex-col items-start sm:items-center">
+              <span className={`text-sm font-semibold sm:mt-2 sm:text-xs ${i === 0 ? "text-gray-900" : "text-gray-600"}`}>{s.title}</span>
+              {s.sub && <span className="text-xs text-gray-500">{s.sub}</span>}
+              {i === 0 && <span className="mt-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">Current Step</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {canView && !active && (
+        <p className="mt-3 text-sm text-amber-700">
+          The allotment module has no active approval workflow, so tranches can be saved but not submitted.{" "}
+          <Link href={ROUTES.approvalWorkflows} className="font-medium underline">
+            Set one up
+          </Link>
+          .
+        </p>
+      )}
+    </div>
+  );
+}
