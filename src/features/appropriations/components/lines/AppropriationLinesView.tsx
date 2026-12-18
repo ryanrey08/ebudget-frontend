@@ -2,7 +2,26 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpenCheck, ChevronDown, CloudUpload, Database, Eye, FilePlus2, FileText, Link2, MoreHorizontal, Pencil, Plus, Search, Trash2, Wallet } from "lucide-react";
+import {
+  BookOpenCheck,
+  ChartPie,
+  ChevronDown,
+  CircleDashed,
+  CloudUpload,
+  Database,
+  Download,
+  Eye,
+  FilePlus2,
+  FileText,
+  Link2,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -12,22 +31,28 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { DataTable, type Column } from "@/components/tables/DataTable";
+import { DonutChart } from "@/components/charts/DonutChart";
 import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { BackendRequired, MissingFiscalYear } from "@/components/backend/DataSourceNotice";
 import { PromptDialog } from "@/components/backend/PromptDialog";
 import { LookupSelect } from "@/features/master-data/components/LookupSelect";
+import { useGetAllotmentClassRecordsQuery } from "@/features/master-data/services/masterDataApi";
+import type { AllotmentRegistryCode } from "@/features/master-data/types";
 import { useBackendFiscalYear } from "@/hooks/useBackendFiscalYear";
 import { useCan } from "@/hooks/useCan";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useNotify } from "@/hooks/useNotify";
 import { ROUTES } from "@/lib/constants/routes";
-import { formatCurrency, formatDate, formatNumber } from "@/lib/utils/format";
+import { cn } from "@/lib/utils/cn";
+import { downloadCsv, toCsv } from "@/lib/utils/csv";
+import { formatCompactCurrency, formatCurrency, formatDate, formatNumber } from "@/lib/utils/format";
 import { pesos } from "@/types/backend";
-import { useDeleteAppropriationLineMutation, useGetAppropriationLinesQuery } from "../../services/appropriationLinesApi";
+import { useDeleteAppropriationLineMutation, useGetAppropriationLinesQuery, useGetAppropriationLineTotalsQuery } from "../../services/appropriationLinesApi";
 import { useGetAppropriationAccountQuery, useGetAppropriationAccountsQuery, useGetAppropriationAccountSummaryQuery, useGetRevisedCoaStatusQuery, useGetRevisedCoaTreeQuery } from "../../services/revisedCoaApi";
 import { LINK_STATE_TONE, rcaLabel, rcaPath, rcaStatusLabel, type AppropriationAccount } from "../../types/revisedCoa";
+import { FUND_COLORS, REGISTRY_STYLE, TYPE_TAB_LABELS, guessRegistry, lineStatus, type AppropriationLineTotals, type LineGroupTotal } from "../../lines/summary";
 import { AutoLinkAccountsModal } from "../revised-coa/AutoLinkAccountsModal";
 import { lineHeadingOptions } from "../revised-coa/headings";
 import { APPROPRIATION_LEVELS, APPROPRIATION_TYPES, type AppropriationLevel, type AppropriationLine, type AppropriationType } from "../../types/lines";
@@ -38,7 +63,7 @@ export function AppropriationLinesView() {
     <>
       <PageHeader
         title="Appropriations"
-        description="Each fiscal year's authorized budget, one line per organization, PAP, UACS object and fund source."
+        description="Manage budget appropriations based on the General Appropriations Act (GAA)."
         actions={
           canManage ? (
             <DropdownMenu
@@ -64,6 +89,8 @@ export function AppropriationLinesView() {
   );
 }
 
+type TypeTab = AppropriationType | "all";
+
 function LinesTable() {
   const notify = useNotify();
   const fy = useBackendFiscalYear();
@@ -72,14 +99,16 @@ function LinesTable() {
   const [organization, setOrganization] = useState("");
   const [allotmentClass, setAllotmentClass] = useState("");
   const [fundSource, setFundSource] = useState("");
-  const [type, setType] = useState<AppropriationType | "">("");
+  const [program, setProgram] = useState("");
+  const [tab, setTab] = useState<TypeTab>("all");
   const [level, setLevel] = useState<AppropriationLevel | "">("");
   /** "", "linked", "unlinked", or the UACS code of a Revised COA classification or sub-class. */
   const [rca, setRca] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
-  const search = useDebouncedValue(searchDraft.trim(), 350);
+  const [search, setSearch] = useState("");
+  const [moreFilters, setMoreFilters] = useState(false);
   const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(15);
+  const [perPage, setPerPage] = useState(10);
   const [selected, setSelected] = useState<AppropriationLine | null>(null);
   const [deleting, setDeleting] = useState<AppropriationLine | null>(null);
   const [remove] = useDeleteAppropriationLineMutation();
@@ -88,37 +117,86 @@ function LinesTable() {
   const coaReady = !!coa.data?.available;
   const tree = useGetRevisedCoaTreeQuery(undefined, { skip: !coaReady });
   const headings = useMemo(() => lineHeadingOptions(tree.data ?? []), [tree.data]);
+  const classes = useGetAllotmentClassRecordsQuery({ per_page: 100 });
+  const registryOf = useMemo(() => {
+    const byId = new Map<number, AllotmentRegistryCode>((classes.data?.items ?? []).map((c) => [c.id, c.registry_code]));
+    return (ref: { id: number; code: string } | undefined) => (ref ? (byId.get(ref.id) ?? guessRegistry(ref.code)) : null);
+  }, [classes.data]);
 
-  useEffect(() => setPage(1), [organization, allotmentClass, fundSource, type, level, rca, search, perPage, fy.id]);
+  useEffect(() => setPage(1), [organization, allotmentClass, fundSource, program, tab, level, rca, search, perPage, fy.id]);
 
-  const list = useGetAppropriationLinesQuery(
-    {
-      fiscal_year_id: fy.id,
-      organization_id: organization ? Number(organization) : undefined,
-      allotment_class_id: allotmentClass ? Number(allotmentClass) : undefined,
-      fund_source_id: fundSource ? Number(fundSource) : undefined,
-      type: type || undefined,
-      level: level || undefined,
-      rca_linked: rca === "linked" ? 1 : rca === "unlinked" ? 0 : undefined,
-      rca_heading: /^\d{8}$/.test(rca) ? rca : undefined,
-      search: search || undefined,
-      page,
-      per_page: perPage,
-    },
-    { skip: !fy.id },
-  );
-  const total = pesos(list.data?.meta?.total_amount as string | undefined);
+  // Everything but the type tab: the tabs, stat cards and summaries count across types.
+  const filters = {
+    fiscal_year_id: fy.id,
+    organization_id: organization ? Number(organization) : undefined,
+    allotment_class_id: allotmentClass ? Number(allotmentClass) : undefined,
+    fund_source_id: fundSource ? Number(fundSource) : undefined,
+    prexc_item_id: program ? Number(program) : undefined,
+    level: level || undefined,
+    rca_linked: rca === "linked" ? (1 as const) : rca === "unlinked" ? (0 as const) : undefined,
+    rca_heading: /^\d{8}$/.test(rca) ? rca : undefined,
+    search: search || undefined,
+  };
+  const list = useGetAppropriationLinesQuery({ ...filters, type: tab === "all" ? undefined : tab, page, per_page: perPage }, { skip: !fy.id });
+  const totals = useGetAppropriationLineTotalsQuery(filters, { skip: !fy.id });
   // Revised COA links of the lines on this page. Optional: the table works without them.
   const ids = useMemo(() => list.data?.items.map((l) => l.id) ?? [], [list.data]);
+  const rowNo = useMemo(() => new Map(ids.map((id, i) => [id, (page - 1) * perPage + i + 1])), [ids, page, perPage]);
   const links = useGetAppropriationAccountsQuery({ appropriation_ids: ids, per_page: Math.max(ids.length, 1) }, { skip: !ids.length || !coa.data?.shared });
   const linkOf = useMemo(() => new Map((links.data?.items ?? []).map((a) => [a.appropriation_id, a])), [links.data]);
   const summary = useGetAppropriationAccountSummaryQuery({ fiscalYearId: fy.id ?? "" }, { skip: !fy.id || !coa.data?.shared });
   const editable = fy.record?.status === "open";
   const loading = fy.isLoading || (list.isFetching && !list.currentData);
+  const statsLoading = fy.isLoading || (totals.isFetching && !totals.currentData);
+  const t = totals.data;
+  const unreleased = t ? Math.max(t.amount - t.released, 0) : 0;
+  const pct = (part: number) => (t && t.amount ? `${((part / t.amount) * 100).toFixed(2)}%` : "0.00%");
+
+  const clearFilters = () => {
+    setOrganization("");
+    setAllotmentClass("");
+    setFundSource("");
+    setProgram("");
+    setLevel("");
+    setRca("");
+    setSearchDraft("");
+    setSearch("");
+  };
+
+  const exportCsv = (rows: AppropriationLine[], scope: string) => {
+    const csv = toCsv(
+      ["No.", "Appropriation No.", "Org Code", "Organization/Office", "UACS Code", "Description", "Appropriation Amount", "Allotted", "Fund Source", "Allotment Class", "Program/Activity", "Type", "Status"],
+      rows.map((l, i) => [
+        i + 1,
+        l.appropriation_no,
+        l.organization?.code,
+        l.organization?.name,
+        l.uacs_object?.code,
+        l.uacs_object?.description ?? l.title,
+        pesos(l.amount).toFixed(2),
+        pesos(l.allotted_amount).toFixed(2),
+        l.fund_source?.code,
+        registryOf(l.allotment_class) ?? l.allotment_class?.code,
+        l.prexc_item?.description,
+        l.type_label,
+        lineStatus(l).label,
+      ]),
+    );
+    downloadCsv(`appropriations-fy${fy.year}-${scope}`, csv);
+  };
 
   const columns: Column<AppropriationLine>[] = [
-    { key: "no", header: "No.", cell: (l) => <span className="font-medium whitespace-nowrap text-gray-900">{l.appropriation_no}</span> },
-    { key: "org", header: "Org Code", hideBelow: "xl", cell: (l) => <span className="whitespace-nowrap" title={l.organization?.name}>{l.organization?.code ?? "—"}</span> },
+    { key: "n", header: "#", cell: (l) => <span className="text-gray-500 tabular-nums">{rowNo.get(l.id)}</span> },
+    {
+      key: "org",
+      header: "Org Code",
+      cell: (l) => (
+        <span className="whitespace-nowrap tabular-nums" title={l.appropriation_no}>
+          {l.organization?.code ?? "—"}
+        </span>
+      ),
+    },
+    { key: "office", header: "Organization/Office", hideBelow: "xl", className: "min-w-44", cell: (l) => l.organization?.name ?? "—" },
     { key: "uacs", header: "UACS Code", cell: (l) => <span className="tabular-nums">{l.uacs_object?.code ?? "—"}</span> },
     {
       key: "desc",
@@ -127,23 +205,42 @@ function LinesTable() {
       cell: (l) => (
         <span>
           {l.uacs_object?.description ?? l.title}
-          {l.title && <span className="block text-xs text-gray-500">{l.title}</span>}
+          {l.title && l.title !== l.uacs_object?.description && <span className="block text-xs text-gray-500">{l.title}</span>}
         </span>
       ),
     },
-    { key: "pap", header: "PAP", hideBelow: "lg", className: "min-w-40", cell: (l) => <span title={l.prexc_item?.code}>{l.prexc_item?.description ?? "—"}</span> },
-    { key: "amount", header: "Amount", align: "right", cell: (l) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(pesos(l.amount))}</span> },
-    { key: "allotted", header: "Allotted", align: "right", hideBelow: "md", cell: (l) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(pesos(l.allotted_amount))}</span> },
-    { key: "class", header: "Class", align: "center", cell: (l) => <Badge tone="blue">{l.allotment_class?.code ?? "—"}</Badge> },
-    { key: "fund", header: "Fund", hideBelow: "md", cell: (l) => <span title={l.fund_source?.description}>{l.fund_source?.code ?? "—"}</span> },
+    { key: "amount", header: "Appropriation Amount", align: "right", cell: (l) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(pesos(l.amount))}</span> },
+    { key: "fund", header: "Fund Source", hideBelow: "md", cell: (l) => <span title={l.fund_source?.description}>{l.fund_source?.code ?? "—"}</span> },
+    {
+      key: "class",
+      header: "Allotment Class",
+      align: "center",
+      cell: (l) => {
+        const reg = registryOf(l.allotment_class);
+        return (
+          <span title={l.allotment_class ? `${l.allotment_class.code} – ${l.allotment_class.description}` : undefined}>
+            <Badge tone={reg ? REGISTRY_STYLE[reg].tone : "gray"}>{reg ?? l.allotment_class?.code ?? "—"}</Badge>
+          </span>
+        );
+      },
+    },
+    { key: "pap", header: "Program/Activity", hideBelow: "lg", className: "min-w-40", cell: (l) => <span title={l.prexc_item?.code}>{l.prexc_item?.description ?? "—"}</span> },
     {
       key: "rca",
       header: "Revised COA Account",
-      hideBelow: "lg",
+      hideBelow: "wide",
       className: "min-w-44",
       cell: (l) => <AccountCell account={linkOf.get(l.id)} loading={links.isFetching && !links.data} />,
     },
-    { key: "type", header: "Type", hideBelow: "wide", cell: (l) => l.type_label },
+    {
+      key: "status",
+      header: "Status",
+      align: "center",
+      cell: (l) => {
+        const s = lineStatus(l);
+        return <Badge tone={s.tone}>{s.label}</Badge>;
+      },
+    },
     {
       key: "actions",
       header: "Actions",
@@ -172,123 +269,179 @@ function LinesTable() {
 
   if (fy.missing) return <MissingFiscalYear year={fy.year} />;
 
+  const tabs: { value: TypeTab; label: string; count?: number }[] = [
+    { value: "all", label: "All Appropriations", count: t?.count },
+    ...APPROPRIATION_TYPES.filter((x) => (t?.byType[x.value]?.count ?? 0) > 0 || x.value === tab).map((x) => ({
+      value: x.value,
+      label: TYPE_TAB_LABELS[x.value],
+      count: t?.byType[x.value]?.count ?? 0,
+    })),
+  ];
+
   return (
     <>
-      <div className={`mb-5 grid gap-4 sm:grid-cols-2 ${summary.data ? "2xl:grid-cols-4" : "2xl:grid-cols-3"}`}>
-        <StatCard label="Total Appropriations" value={formatCurrency(total)} caption={`FY ${fy.year}, matching the filters`} icon={Database} iconTone="red" loading={loading} />
-        <StatCard label="Number of Lines" value={formatNumber(list.data?.total ?? 0)} caption="Appropriation lines" icon={FileText} iconTone="dark" loading={loading} />
-        <StatCard
-          label="Fiscal Year Status"
-          value={fy.record ? fy.record.status.charAt(0).toUpperCase() + fy.record.status.slice(1) : "—"}
-          caption={editable ? "Lines can be added and changed" : "Lines are read-only"}
-          icon={FileText}
-          iconTone={editable ? "green" : "blue"}
-          loading={fy.isLoading}
-        />
-        {summary.data && (
-          <StatCard
-            label="Linked to Revised COA"
-            value={`${formatNumber(summary.data.linked.lines)} of ${formatNumber(summary.data.lines)}`}
-            caption={`${formatCurrency(pesos(summary.data.linked.amount))} of FY ${fy.year}'s lines`}
-            icon={BookOpenCheck}
-            iconTone={summary.data.unlinked.lines ? "amber" : "green"}
-            progress={summary.data.lines ? { value: Math.round((summary.data.linked.lines / summary.data.lines) * 100), tone: summary.data.unlinked.lines ? "amber" : "green" } : undefined}
-          />
-        )}
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+        <StatCard label="Total Appropriations" value={formatCurrency(t?.amount ?? 0)} caption={`FY ${fy.year} GAA`} icon={Database} iconTone="red" loading={statsLoading} />
+        <StatCard label="Number of Appropriations" value={formatNumber(t?.count ?? 0)} caption="Budget items" icon={FileText} iconTone="dark" loading={statsLoading} />
+        <StatCard label="Released" value={formatCurrency(t?.released ?? 0)} caption={pct(t?.released ?? 0)} icon={ChartPie} iconTone="blue" loading={statsLoading} />
+        <StatCard label="Unreleased" value={formatCurrency(unreleased)} caption={pct(unreleased)} icon={CircleDashed} iconTone="green" loading={statsLoading} />
       </div>
 
       <Card className="mb-5 p-4">
-        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-4 xl:items-end">
-          <Filter label="Organization" id="f-org">
-            <LookupSelect id="f-org" kind="organization" value={organization} onChange={setOrganization} placeholder="All" />
+        <form
+          className="grid gap-3 md:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,12rem))_minmax(0,1fr)_auto] xl:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSearch(searchDraft.trim());
+          }}
+        >
+          <Filter label="Fund Source" id="f-fund">
+            <LookupSelect id="f-fund" kind="fund" value={fundSource} onChange={setFundSource} placeholder="All" />
+          </Filter>
+          <Filter label="Program/Activity" id="f-pap">
+            <LookupSelect id="f-pap" kind="prexc" value={program} onChange={setProgram} placeholder="All" />
           </Filter>
           <Filter label="Allotment Class" id="f-class">
             <LookupSelect id="f-class" kind="class" value={allotmentClass} onChange={setAllotmentClass} placeholder="All" />
           </Filter>
-          <Filter label="Fund Source" id="f-fund">
-            <LookupSelect id="f-fund" kind="fund" value={fundSource} onChange={setFundSource} placeholder="All" />
-          </Filter>
-          <Filter label="Type" id="f-type">
-            <Select id="f-type" value={type} onChange={(e) => setType(e.target.value as AppropriationType | "")} placeholder="All" options={APPROPRIATION_TYPES} />
-          </Filter>
-          <Filter label="Level" id="f-level">
-            <Select id="f-level" value={level} onChange={(e) => setLevel(e.target.value as AppropriationLevel | "")} placeholder="All" options={APPROPRIATION_LEVELS} />
-          </Filter>
-          <Filter label="Revised COA Account" id="f-rca">
-            <Select
-              id="f-rca"
-              value={rca}
-              onChange={(e) => setRca(e.target.value)}
-              placeholder="All"
-              options={[{ value: "linked", label: "Linked" }, { value: "unlinked", label: "Not linked" }, ...headings]}
+          <div className="md:col-span-2 xl:col-span-1">
+            <label htmlFor="f-search" className="sr-only">
+              Search
+            </label>
+            <Input
+              id="f-search"
+              type="search"
+              maxLength={100}
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              placeholder="Search by Org Code, UACS Code or Description…"
+              leftIcon={<Search className="size-4" />}
             />
-          </Filter>
-          <Filter label="Search" id="f-search">
-            <Input id="f-search" type="search" maxLength={100} value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} placeholder="No., title, codes…" leftIcon={<Search className="size-4" />} />
-          </Filter>
-        </div>
-        <div className="mt-3 flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setOrganization("");
-              setAllotmentClass("");
-              setFundSource("");
-              setType("");
-              setLevel("");
-              setRca("");
-              setSearchDraft("");
-            }}
-          >
-            Clear filters
-          </Button>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-          <p className="text-sm text-gray-600">{fy.record ? `${fy.record.name} · ${fy.record.status}` : ""}</p>
-          <div className="flex flex-wrap gap-2">
-            {canManage && coaReady && editable && (
-              <Button variant="outline" size="sm" className="h-9" onClick={() => setAutoLinking(true)}>
-                <Link2 className="size-4" /> Link Revised COA accounts
-              </Button>
-            )}
-            <Link href={ROUTES.gaaUpload} className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
-              <CloudUpload className="size-4" /> Upload GAA
-            </Link>
           </div>
-        </div>
-        <div className="border-t border-gray-100">
-          <DataTable
-            dense
-            columns={columns}
-            rows={list.data?.items}
-            rowKey={(l) => String(l.id)}
-            loading={loading}
-            error={list.error ?? fy.error}
-            onRetry={list.refetch}
-            emptyTitle="No appropriation lines"
-            emptyDescription={rca || !canManage ? "Adjust the filters." : "Create a line or import a GAA file."}
-            caption="Appropriation lines"
-            footerRow={
-              <tr className="bg-gray-50 font-semibold text-gray-900">
-                <td colSpan={5} className="px-5 py-3 text-right">
-                  Total of all matching lines
-                </td>
-                <td className="px-2.5 py-3 text-right tabular-nums">{formatCurrency(total)}</td>
-                <td colSpan={6} />
-              </tr>
-            }
-          />
-        </div>
-        {list.data && list.data.total > 0 && (
-          <div className="border-t border-gray-100">
-            <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPageChange={setPage} pageSizeOptions={[15, 30, 50, 100]} onPageSizeChange={setPerPage} />
+          <div className="flex gap-2">
+            <Button type="submit">
+              <Search className="size-4" /> Search
+            </Button>
+            <Button variant="outline" onClick={clearFilters}>
+              Clear
+            </Button>
+          </div>
+        </form>
+        {moreFilters && (
+          <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 md:grid-cols-3">
+            <Filter label="Organization" id="f-org">
+              <LookupSelect id="f-org" kind="organization" value={organization} onChange={setOrganization} placeholder="All" />
+            </Filter>
+            <Filter label="Level" id="f-level">
+              <Select id="f-level" value={level} onChange={(e) => setLevel(e.target.value as AppropriationLevel | "")} placeholder="All" options={APPROPRIATION_LEVELS} />
+            </Filter>
+            <Filter label="Revised COA Account" id="f-rca">
+              <Select
+                id="f-rca"
+                value={rca}
+                onChange={(e) => setRca(e.target.value)}
+                placeholder="All"
+                options={[{ value: "linked", label: "Linked" }, { value: "unlinked", label: "Not linked" }, ...headings]}
+              />
+            </Filter>
           </div>
         )}
       </Card>
+
+      {/* Charts above the table (Ryan, 2026-12-18). */}
+      <div className="mb-5 grid gap-5 xl:grid-cols-2">
+        <ClassSummary totals={t} loading={statsLoading} registryOf={registryOf} />
+        <FundSummary totals={t} loading={statsLoading} />
+      </div>
+
+      <Card className="mb-5 overflow-hidden">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 px-4 pt-3">
+          <div role="tablist" aria-label="Appropriation type" className="-mb-px flex gap-1 overflow-x-auto">
+            {tabs.map((x) => {
+              const active = x.value === tab;
+              return (
+                <button
+                  key={x.value}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setTab(x.value)}
+                  className={cn(
+                    "border-b-2 px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors",
+                    active ? "border-brand-600 text-brand-700" : "border-transparent text-gray-600 hover:text-gray-900",
+                  )}
+                >
+                  {x.label}
+                  {x.count !== undefined && ` (${formatNumber(x.count)})`}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2 pb-3">
+            {canManage && coaReady && editable && (
+              <Button variant="outline" className="h-9" onClick={() => setAutoLinking(true)}>
+                <Link2 className="size-4" /> Link Revised COA
+              </Button>
+            )}
+            <Link href={ROUTES.gaaUpload} className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
+              <CloudUpload className="size-4" /> Upload GAA
+            </Link>
+            <DropdownMenu
+              label="Export"
+              triggerClassName="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              trigger={
+                <>
+                  <Download className="size-4" /> Export <ChevronDown className="size-4" />
+                </>
+              }
+              items={[
+                { label: "This page (CSV)", icon: FileText, disabled: !list.data?.items.length, onSelect: () => exportCsv(list.data?.items ?? [], `page-${page}`) },
+                {
+                  label: "All matching lines (CSV)",
+                  icon: Download,
+                  disabled: !t?.lines.length,
+                  onSelect: () => exportCsv((t?.lines ?? []).filter((l) => tab === "all" || l.type === tab), tab === "all" ? "all" : tab),
+                },
+              ]}
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              className={cn("size-9", moreFilters && "border-brand-300 bg-brand-50 text-brand-700")}
+              aria-label="More filters"
+              aria-pressed={moreFilters}
+              title="More filters: organization, level, Revised COA"
+              onClick={() => setMoreFilters((v) => !v)}
+            >
+              <SlidersHorizontal className="size-4" />
+            </Button>
+          </div>
+        </div>
+        <DataTable
+          dense
+          columns={columns}
+          rows={list.data?.items}
+          rowKey={(l) => String(l.id)}
+          loading={loading}
+          error={list.error ?? fy.error}
+          onRetry={list.refetch}
+          emptyTitle="No appropriations"
+          emptyDescription={search || fundSource || program || allotmentClass || rca || !canManage ? "Adjust the filters." : "Create one or upload a GAA file."}
+          caption="Appropriations"
+        />
+        {list.data && list.data.total > 0 && (
+          <div className="border-t border-gray-100">
+            <Pagination page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPageChange={setPage} pageSizeOptions={[10, 15, 30, 50, 100]} onPageSizeChange={setPerPage} />
+          </div>
+        )}
+      </Card>
+
+      {summary.data && (
+        <p className="mt-4 flex items-center gap-2 text-sm text-gray-500">
+          <BookOpenCheck className="size-4" />
+          {formatNumber(summary.data.linked.lines)} of {formatNumber(summary.data.lines)} FY {fy.year} lines are linked to the Revised Chart of Accounts.
+        </p>
+      )}
 
       <LineDetailModal line={selected} onClose={() => setSelected(null)} />
       {fy.id && <AutoLinkAccountsModal open={autoLinking} scope={{ fiscal_year_id: fy.id }} onClose={() => setAutoLinking(false)} title={`Link FY ${fy.year} lines to Revised COA accounts`} />}
@@ -306,6 +459,102 @@ function LinesTable() {
         }}
       />
     </>
+  );
+}
+
+/** Stacked bar of the amount per allotment class (registry), with a legend. */
+function ClassSummary({
+  totals,
+  loading,
+  registryOf,
+}: {
+  totals: AppropriationLineTotals | undefined;
+  loading: boolean;
+  registryOf: (ref: { id: number; code: string } | undefined) => AllotmentRegistryCode | null;
+}) {
+  const groups = totals?.byClass ?? [];
+  const total = totals?.amount ?? 0;
+  const colorOf = (g: LineGroupTotal, i: number) => {
+    const reg = registryOf(g);
+    return reg ? REGISTRY_STYLE[reg].color : FUND_COLORS[(i + 4) % FUND_COLORS.length];
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-lg font-semibold text-gray-900">Appropriation Summary by Allotment Class</h2>
+      {loading ? (
+        <Skeleton className="mt-5 h-24 w-full" />
+      ) : !total ? (
+        <p className="mt-4 text-sm text-gray-500">No amounts yet.</p>
+      ) : (
+        <>
+          <div className="mt-5 flex h-10 w-full overflow-hidden rounded-md" role="img" aria-label="Share of the total per allotment class">
+            {groups.map((g, i) => {
+              const share = (g.amount / total) * 100;
+              return (
+                <div
+                  key={g.id}
+                  className="flex items-center justify-center text-sm font-semibold text-white"
+                  style={{ width: `${share}%`, backgroundColor: colorOf(g, i) }}
+                  title={`${registryOf(g) ?? g.code}: ${formatCurrency(g.amount)}`}
+                >
+                  {share >= 8 && `${share.toFixed(1)}%`}
+                </div>
+              );
+            })}
+          </div>
+          <ul className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {groups.map((g, i) => (
+              <li key={g.id}>
+                <p className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <span className="size-3 rounded-full" style={{ backgroundColor: colorOf(g, i) }} aria-hidden />
+                  <span title={g.description}>{registryOf(g) ?? g.code}</span>
+                </p>
+                <p className="mt-1 text-sm text-gray-900 tabular-nums">{formatCurrency(g.amount)}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** Donut of the amount per fund source, with amounts and shares. */
+function FundSummary({ totals, loading }: { totals: AppropriationLineTotals | undefined; loading: boolean }) {
+  const groups = totals?.byFund ?? [];
+  const total = totals?.amount ?? 0;
+  return (
+    <Card className="p-5">
+      <h2 className="text-lg font-semibold text-gray-900">Appropriation Summary by Fund Source</h2>
+      {loading ? (
+        <Skeleton className="mt-5 h-40 w-full" />
+      ) : !total ? (
+        <p className="mt-4 text-sm text-gray-500">No amounts yet.</p>
+      ) : (
+        <div className="mt-3 grid items-center gap-4 sm:grid-cols-[11rem_1fr]">
+          <DonutChart
+            height={176}
+            centerValue={formatCompactCurrency(total)}
+            centerLabel="Total"
+            data={groups.map((g, i) => ({ name: `${g.code} - ${g.description}`, value: g.amount, color: FUND_COLORS[i % FUND_COLORS.length] }))}
+          />
+          <ul className="space-y-3 text-sm">
+            {groups.map((g, i) => (
+              <li key={g.id} className="grid grid-cols-[1fr_auto_3.5rem] items-center gap-3">
+                <span className="flex min-w-0 items-center gap-2 text-gray-700">
+                  <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: FUND_COLORS[i % FUND_COLORS.length] }} aria-hidden />
+                  <span className="truncate" title={`${g.code} - ${g.description}`}>
+                    {g.code} - {g.description}
+                  </span>
+                </span>
+                <span className="text-gray-900 tabular-nums">{formatCurrency(g.amount)}</span>
+                <span className="text-right text-gray-500 tabular-nums">{((g.amount / total) * 100).toFixed(1)}%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
   );
 }
 

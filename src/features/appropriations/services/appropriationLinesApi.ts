@@ -10,6 +10,7 @@ import type {
   GaaImportInput,
   GaaValidationReport,
 } from "../types/lines";
+import { summarizeLines, type AppropriationLineTotals } from "../lines/summary";
 
 const LIST = { type: "AppropriationLine" as const, id: "LIST" };
 
@@ -20,6 +21,20 @@ export const appropriationLinesApi = api.injectEndpoints({
       queryFn: (q) => fromService(() => appropriationLinesService.list(q)),
       // Filterable by Revised COA account, so linking a line can change the list.
       providesTags: (result) => [LIST, { type: "AppropriationAccount" as const, id: "LIST" }, ...(result?.items.map((l) => ({ type: "AppropriationLine" as const, id: String(l.id) })) ?? [])],
+    }),
+    /** Every line matching the filters, read page by page and summed (stat cards, tabs, summaries, export). */
+    getAppropriationLineTotals: build.query<AppropriationLineTotals, Omit<AppropriationLineQuery, "page" | "per_page">>({
+      queryFn: (q) =>
+        fromService(async () => {
+          const lines: AppropriationLine[] = [];
+          for (let page = 1; page <= 100; page++) {
+            const res = await appropriationLinesService.list({ ...q, page, per_page: 100 });
+            lines.push(...res.items);
+            if (!res.items.length || lines.length >= res.total) break;
+          }
+          return summarizeLines(lines);
+        }),
+      providesTags: [LIST],
     }),
     getAppropriationLine: build.query<AppropriationLine, number>({
       queryFn: (id) => fromService(() => appropriationLinesService.get(id)),
@@ -62,6 +77,7 @@ export const appropriationLinesApi = api.injectEndpoints({
 
 export const {
   useGetAppropriationLinesQuery,
+  useGetAppropriationLineTotalsQuery,
   useGetAppropriationLineQuery,
   useCreateAppropriationLineMutation,
   useUpdateAppropriationLineMutation,

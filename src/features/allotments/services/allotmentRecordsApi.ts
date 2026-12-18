@@ -10,6 +10,7 @@ import type {
   ReleaseInput,
   UpdateAllotmentInput,
 } from "../types/records";
+import { summarizeAllotments, type AllotmentRecordTotals } from "../records/summary";
 
 const LIST = { type: "AllotmentRecord" as const, id: "LIST" };
 /** An allotment changes its line's allotted and unallotted amounts. */
@@ -22,6 +23,20 @@ export const allotmentRecordsApi = api.injectEndpoints({
     getAllotmentRecords: build.query<Paginated<AllotmentRecord>, AllotmentRecordQuery>({
       queryFn: (q) => fromService(() => allotmentRecordsService.list(q)),
       providesTags: (result) => [LIST, ...(result?.items.map((a) => ({ type: "AllotmentRecord" as const, id: a.id })) ?? [])],
+    }),
+    /** Every allotment matching the filters, read page by page and summed (stat cards, tabs, charts, export). */
+    getAllotmentRecordTotals: build.query<AllotmentRecordTotals, Omit<AllotmentRecordQuery, "page" | "per_page">>({
+      queryFn: (q) =>
+        fromService(async () => {
+          const records: AllotmentRecord[] = [];
+          for (let page = 1; page <= 100; page++) {
+            const res = await allotmentRecordsService.list({ ...q, page, per_page: 100 });
+            records.push(...res.items);
+            if (!res.items.length || records.length >= res.total) break;
+          }
+          return summarizeAllotments(records);
+        }),
+      providesTags: [LIST],
     }),
     getAllotmentRecord: build.query<AllotmentRecord, string>({
       queryFn: (id) => fromService(() => allotmentRecordsService.get(id)),
@@ -77,6 +92,7 @@ export const allotmentRecordsApi = api.injectEndpoints({
 
 export const {
   useGetAllotmentRecordsQuery,
+  useGetAllotmentRecordTotalsQuery,
   useGetAllotmentRecordQuery,
   useCreateAllotmentRecordMutation,
   useUpdateAllotmentRecordMutation,
