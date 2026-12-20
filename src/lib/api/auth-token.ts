@@ -8,12 +8,14 @@
  * any Authorization header the browser sends. This module still carries the
  * client's 401/403 session events.
  *
- * Tokens are kept in memory and, so a reload keeps the session, in
- * sessionStorage (cleared when the tab closes). Nothing is ever hardcoded and
- * no token is stored in Redux or environment variables.
+ * A token set here (tests, or a future non-cookie mode) is kept in memory
+ * only: never in localStorage or sessionStorage, where any script on the page
+ * could read it. Nothing is ever hardcoded and no token is stored in Redux or
+ * environment variables.
  */
 
-const STORAGE_KEY = "ebudget.auth.token";
+/** Key an earlier version used in sessionStorage; removed if still there. */
+const LEGACY_STORAGE_KEY = "ebudget.auth.token";
 
 export type AuthEvent = "unauthorized" | "forbidden" | "token-changed";
 type Listener = (event: AuthEvent) => void;
@@ -22,17 +24,17 @@ let token: string | null = null;
 let loaded = false;
 const listeners = new Set<Listener>();
 
-function storage(): Storage | null {
+function dropLegacyStorage() {
   try {
-    return typeof window !== "undefined" ? window.sessionStorage : null;
+    if (typeof window !== "undefined") window.sessionStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
-    return null;
+    // storage unavailable (privacy mode): nothing to remove
   }
 }
 
 export function getAuthToken(): string | null {
   if (!loaded) {
-    token = storage()?.getItem(STORAGE_KEY) ?? null;
+    dropLegacyStorage();
     loaded = true;
   }
   return token;
@@ -41,9 +43,6 @@ export function getAuthToken(): string | null {
 export function setAuthToken(next: string | null) {
   token = next;
   loaded = true;
-  const s = storage();
-  if (next) s?.setItem(STORAGE_KEY, next);
-  else s?.removeItem(STORAGE_KEY);
   emitAuthEvent("token-changed");
 }
 

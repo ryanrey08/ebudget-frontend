@@ -2,6 +2,7 @@ import { formatCurrency } from "@/lib/utils/format";
 import type { XlsxCell, XlsxSheet } from "@/lib/utils/xlsx";
 import type { SaaodbFilterLabels } from "../saaodb/document";
 import type { ObjectClass, SaaodboeReport, SaaodboeRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 /** Object classes in report order, with the UACS major code and name used in the mockup. */
 export const OBJECT_CLASSES: { code: ObjectClass; major: string; name: string; color: string }[] = [
@@ -65,7 +66,7 @@ const peso = (v: number) => formatCurrency(v).replace("₱", "");
 const pct = (r: number) => `${(r * 100).toFixed(2)}%`;
 /** "March 31, 2026", as printed on the form. */
 export const longDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = escapeHtml;
 
 export const SAAODBOE_TITLE = "Summary of Appropriations, Allotments, Obligations, Disbursements and Balances by Object of Expenditures";
 const COLUMNS = ["Appropriations<br/>(₱)", "Allotments<br/>(₱)", "Obligations<br/>(₱)", "Disbursements<br/>(₱)", "Unobligated<br/>Balance<br/>(₱)", "% Utilization"];

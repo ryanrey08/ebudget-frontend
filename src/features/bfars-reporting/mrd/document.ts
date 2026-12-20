@@ -3,6 +3,7 @@ import type { XlsxCell, XlsxSheet } from "@/lib/utils/xlsx";
 import { lasaDate } from "../lasa/document";
 import type { ObjectClass } from "../saaodboe/types";
 import type { MrdReport, MrdRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 export const MRD_TITLE = "Monthly Report of Disbursement (MRD)";
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -79,7 +80,7 @@ export interface MrdFilterLabels {
 
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
 const dash = (v: number) => (v ? peso(v) : "-");
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = escapeHtml;
 const compact = (v: number) => formatCompactCurrency(v).replace("₱", "₱ ");
 const pct = (r: number | null) => (r === null ? "–" : `${r >= 0 ? "+" : ""}${(r * 100).toFixed(2)}%`);
 

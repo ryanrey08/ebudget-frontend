@@ -37,6 +37,7 @@ import { CardTitle } from "@/features/allotments/components/detail/InfoCards";
 import { REGISTRY_STEP_LABELS, REGISTRY_STEP_PAGES, registryChecklist } from "../../registryWorkflow";
 import { registryConfig } from "../../registryConfig";
 import { RegistryStatusBadge } from "./RegistryStatusBadge";
+import { safeHref } from "@/lib/utils/html";
 
 type Decision = "approve" | "return" | "reject";
 
@@ -462,7 +463,7 @@ export function RegistryAllotmentDetail({ meta, id }: { meta: AllotmentClassMeta
                   <li key={d.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
                     <FileText className="size-4 shrink-0 text-red-600" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      {d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="block truncate text-blue-700 hover:underline">{d.name}</a> : <span className="block truncate text-gray-800" title="Sample record: no stored file">{d.name}</span>}
+                      {d.url ? <a href={safeHref(d.url)} target="_blank" rel="noopener noreferrer" className="block truncate text-blue-700 hover:underline">{d.name}</a> : <span className="block truncate text-gray-800" title="Sample record: no stored file">{d.name}</span>}
                       <span className="text-xs text-gray-500">{formatFileSize(d.size)} · {d.uploadedBy ?? "—"} · {formatDateTime(d.uploadedAt)}</span>
                     </span>
                     {(editable || step === "submit") && (

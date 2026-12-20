@@ -12,6 +12,7 @@ import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
 } from "../services/notificationsApi";
+import { safeHref } from "@/lib/utils/html";
 
 const kindIcon = {
   info: <Info className="size-4 text-blue-600" />,
@@ -71,7 +72,7 @@ export function NotificationsMenu() {
             {data?.map((n) => (
               <li key={n.id}>
                 <Link
-                  href={n.href ?? "#"}
+                  href={safeHref(n.href) ?? "#"}
                   onClick={() => {
                     if (!n.read) markRead(n.id);
                     setOpen(false);

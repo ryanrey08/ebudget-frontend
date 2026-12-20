@@ -4,6 +4,7 @@ import { MONTHS } from "../mrd/document";
 import { quarterEndText, quarterLabel, quarterMonths } from "../qrror/document";
 import type { SabudbtrDocOptions, SabudbtrGroupBy } from "./sabudbtrSlice";
 import type { SabudbtrReport, SabudbtrRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 export { quarterLabel };
 
@@ -86,7 +87,7 @@ export interface SabudbtrFilterLabels {
 
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
 const php = (v: number) => `PHP ${peso(v)}`;
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = escapeHtml;
 const compact = (v: number) => formatCompactCurrency(v);
 const share = (r: number) => `${(r * 100).toFixed(2)}%`;
 const shareShort = (r: number) => `${(r * 100).toFixed(1)}%`;

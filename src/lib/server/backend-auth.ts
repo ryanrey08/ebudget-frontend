@@ -47,7 +47,7 @@ export function systemUrl(path: string, settings = backendSettings()): string {
 
 /** Problem-details error in the backend's format, for failures of the proxy itself. */
 export function problem(status: number, code: string, detail: string, headers?: HeadersInit) {
-  const titles: Record<number, string> = { 401: "Unauthorized", 403: "Forbidden", 415: "Unsupported Media Type", 502: "Bad Gateway", 503: "Service Unavailable", 504: "Gateway Timeout" };
+  const titles: Record<number, string> = { 401: "Unauthorized", 403: "Forbidden", 413: "Payload Too Large", 415: "Unsupported Media Type", 502: "Bad Gateway", 503: "Service Unavailable", 504: "Gateway Timeout" };
   return NextResponse.json(
     { type: "about:blank", title: titles[status] ?? "Error", status, code, detail },
     { status, headers: { ...Object.fromEntries(new Headers(headers)), "Content-Type": "application/problem+json", "Cache-Control": "no-store" } },
@@ -117,8 +117,34 @@ export class BackendUnavailable extends Error {
 export function setForwardingHeaders(headers: Headers, request: NextRequest) {
   const requestId = request.headers.get("x-request-id");
   if (requestId && /^[A-Za-z0-9._-]{1,64}$/.test(requestId)) headers.set("X-Request-Id", requestId);
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) headers.set("X-Forwarded-For", forwardedFor);
+  const clientIp = clientAddress(request.headers.get("x-forwarded-for"));
+  if (clientIp) headers.set("X-Forwarded-For", clientIp);
+}
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+const IPV6 = /^[0-9a-f:.]{2,45}$/i;
+
+/**
+ * The one client address passed on to the backend for rate limiting: the
+ * entry the nearest trusted hop added. Next.js fills X-Forwarded-For with the
+ * socket address only when the request has none, and a reverse proxy in
+ * front (nginx `$proxy_add_x_forwarded_for`) appends the address it saw, so
+ * that is the right-most entry; earlier entries are whatever the browser sent
+ * and are dropped. TRUSTED_PROXY_HOPS (default 0) counts additional trusted
+ * proxies between that one and this server. Malformed values are dropped.
+ */
+export function clientAddress(forwardedFor: string | null, hops = trustedProxyHops()): string | null {
+  if (!forwardedFor) return null;
+  const entries = forwardedFor.split(",").map((e) => e.trim()).filter(Boolean);
+  const candidate = entries[entries.length - 1 - hops];
+  if (!candidate) return null;
+  const address = candidate.replace(/^::ffff:(?=\d+\.)/i, "");
+  return IPV4.test(address) || (address.includes(":") && IPV6.test(address)) ? address : null;
+}
+
+function trustedProxyHops(): number {
+  const n = Number(process.env.TRUSTED_PROXY_HOPS);
+  return Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
 }
 
 export async function callBackend(

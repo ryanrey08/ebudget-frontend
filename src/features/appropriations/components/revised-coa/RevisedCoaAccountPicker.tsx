@@ -164,7 +164,7 @@ export function RevisedCoaAccountPicker({
       {usable.length > 0 && unusable > 0 && (
         <p className="text-xs text-gray-500">
           {unusable} more account{unusable === 1 ? "" : "s"} found without a matching eBudget UACS object (same code and title), so they can&apos;t be chosen.{" "}
-          <Link href="/master-data/uacs-objects" target="_blank" className="font-medium underline">
+          <Link href="/master-data/uacs-objects" target="_blank" rel="noopener noreferrer" className="font-medium underline">
             Add UACS objects
           </Link>
         </p>

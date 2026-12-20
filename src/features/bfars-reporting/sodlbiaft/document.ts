@@ -1,6 +1,7 @@
 import { formatCurrency, formatDate, formatPercent, safeRatio } from "@/lib/utils/format";
 import type { XlsxCell, XlsxSheet } from "@/lib/utils/xlsx";
 import type { SodlbiaftReport, SodlbiaftRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 /** Balance = funds received − obligations (the dashboard's "Available Balance": ₱120M − ₱90M = ₱30M). */
 export const balanceOf = (r: Pick<SodlbiaftTotals, "fundsReceived" | "obligations">) => r.fundsReceived - r.obligations;
@@ -74,7 +75,7 @@ export interface SodlbiaftFilterLabels {
 export const SODLBIAFT_TITLE = "Statement of Obligations, Disbursements, Liquidations and Balances from Inter-Agency Fund Transfers (SODLBIAFT)";
 const QUARTER_TEXT: Record<string, string> = { Q1: "1st Quarter", Q2: "2nd Quarter", Q3: "3rd Quarter", Q4: "4th Quarter" };
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = escapeHtml;
 const longDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
 // Lines that fit on a landscape A4 page: the first page also carries the title and parameters.

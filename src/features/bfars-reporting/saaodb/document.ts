@@ -3,6 +3,7 @@ import { formatCurrency, formatDate } from "@/lib/utils/format";
 import type { XlsxCell, XlsxSheet } from "@/lib/utils/xlsx";
 import { CLASS_ORDER } from "../qpro/document";
 import type { SaaodbReport, SaaodbRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 /**
  * Derived columns as defined in the SAAODB sample workbook ("Formula notes"):
@@ -49,7 +50,7 @@ export interface SaaodbDocOptions {
 const QUARTER_TEXT: Record<string, string> = { Q1: "1st Quarter", Q2: "2nd Quarter", Q3: "3rd Quarter", Q4: "4th Quarter" };
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
 const pct = (r: number) => `${(r * 100).toFixed(2)}%`;
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = escapeHtml;
 
 export const SAAODB_TITLE = "Statement of Appropriations, Allotments, Obligations, Disbursements and Balances";
 const COLUMNS = ["Appropriations (₱)", "Allotments (₱)", "Obligations (₱)", "Disbursements (₱)", "Unobligated Balance (₱)", "% Utilization"];

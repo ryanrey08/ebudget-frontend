@@ -9,6 +9,7 @@ import { getAllotmentClass } from "@/lib/constants/allotment-classes";
 import { cn } from "@/lib/utils/cn";
 import { formatCurrency, formatDate, formatDateTime, formatFileSize } from "@/lib/utils/format";
 import type { Allotment, AllotmentDocument, AppropriationBalance } from "../../types";
+import { safeHref } from "@/lib/utils/html";
 
 export function CardTitle({ icon: Icon, children, action }: { icon: typeof FileText; children: React.ReactNode; action?: React.ReactNode }) {
   return (
@@ -150,8 +151,8 @@ export function DocumentsCard({
                       <span className="flex justify-center gap-1">
                         {d.url ? (
                           <>
-                            <a href={d.url} target="_blank" rel="noreferrer" className="rounded p-1.5 text-gray-700 hover:bg-gray-100" aria-label={`View ${d.name}`}><Eye className="size-4" /></a>
-                            <a href={d.url} download={d.name} className="rounded p-1.5 text-gray-700 hover:bg-gray-100" aria-label={`Download ${d.name}`}><Download className="size-4" /></a>
+                            <a href={safeHref(d.url)} target="_blank" rel="noopener noreferrer" className="rounded p-1.5 text-gray-700 hover:bg-gray-100" aria-label={`View ${d.name}`}><Eye className="size-4" /></a>
+                            <a href={safeHref(d.url)} download={d.name} className="rounded p-1.5 text-gray-700 hover:bg-gray-100" aria-label={`Download ${d.name}`}><Download className="size-4" /></a>
                           </>
                         ) : (
                           <span className="text-xs text-gray-400" title="Sample record: no stored file in demo mode">Sample file</span>

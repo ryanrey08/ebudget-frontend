@@ -2,6 +2,8 @@
  * Minimal .xlsx writer (Office Open XML in an uncompressed ZIP) so reports can be
  * exported as real Excel workbooks without adding a dependency.
  */
+import { escapeHtml } from "./html";
+
 export type XlsxCell = string | number | null | undefined;
 export interface XlsxSheet {
   name: string;
@@ -75,7 +77,7 @@ function zip(files: { name: string; data: string }[]): Uint8Array {
   return out;
 }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (s: string) => escapeHtml(s);
 const colName = (i: number) => {
   let s = "";
   for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
