@@ -83,12 +83,19 @@ function RecordsTable() {
   const [perPage, setPerPage] = useState(10);
   useEffect(() => setPage(1), [tab, fund, program, allotmentClass, search, perPage, fy.id]);
 
-  // The backend filters by fiscal year, status and search; fund source, PAP, class and
-  // "for approval" are applied here to every allotment of the year (the totals query).
-  const clientMode = !!(fund || program || allotmentClass || tab === "for_approval");
+  // The backend filters by fiscal year, allotment class, status and search; fund source,
+  // PAP and "for approval" are applied here to every allotment of the year (the totals query).
+  const clientMode = !!(fund || program || tab === "for_approval");
   const totals = useGetAllotmentRecordTotalsQuery({ fiscal_year_id: fy.id }, { skip: !fy.id });
   const list = useGetAllotmentRecordsQuery(
-    { fiscal_year_id: fy.id, status: tab && tab !== "for_approval" ? tab : undefined, search: search || undefined, page, per_page: perPage },
+    {
+      fiscal_year_id: fy.id,
+      allotment_class_id: allotmentClass ? Number(allotmentClass) : undefined,
+      status: tab && tab !== "for_approval" ? tab : undefined,
+      search: search || undefined,
+      page,
+      per_page: perPage,
+    },
     { skip: !fy.id || clientMode },
   );
   const t = totals.data;
@@ -124,7 +131,9 @@ function RecordsTable() {
   };
 
   const exportCsv = () => {
-    const source = clientMode ? filtered : (t?.records ?? []).filter((a) => !tab || a.status === tab);
+    const source = clientMode
+      ? filtered
+      : (t?.records ?? []).filter((a) => (!tab || a.status === tab) && (!allotmentClass || String(a.appropriation?.allotment_class?.id ?? "") === allotmentClass));
     downloadCsv(
       `allotments-fy${fy.year}`,
       toCsv(

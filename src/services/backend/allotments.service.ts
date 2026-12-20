@@ -4,6 +4,8 @@ import type {
   AllotmentAttachment,
   AllotmentRecord,
   AllotmentRecordQuery,
+  AllotmentSummary,
+  AllotmentSummaryQuery,
   CreateAllotmentInput,
   ReleaseInput,
   UpdateAllotmentInput,
@@ -17,6 +19,8 @@ import { backend, compact } from "./http";
  */
 export const allotmentRecordsService = {
   list: (query: AllotmentRecordQuery) => backend.get<Paginated<AllotmentRecord>>(BACKEND.allotments, compact(query)),
+  /** One fiscal year's totals by allotment class; cancelled allotments count for nothing. */
+  summary: (query: AllotmentSummaryQuery) => backend.get<AllotmentSummary>(BACKEND.allotmentSummary, compact(query)),
   get: (id: string) => backend.get<AllotmentRecord>(BACKEND.allotment(id)),
   /** A draft allotment with its 1st tranche (draft). */
   create: (input: CreateAllotmentInput) => backend.post<AllotmentRecord>(BACKEND.allotments, input),

@@ -6,6 +6,8 @@ import type {
   AllotmentAttachment,
   AllotmentRecord,
   AllotmentRecordQuery,
+  AllotmentSummary,
+  AllotmentSummaryQuery,
   CreateAllotmentInput,
   ReleaseInput,
   UpdateAllotmentInput,
@@ -37,6 +39,11 @@ export const allotmentRecordsApi = api.injectEndpoints({
           return summarizeAllotments(records);
         }),
       providesTags: [LIST],
+    }),
+    /** GET /allotments/summary: KPI cards, class table and charts of the Allotment Classes screens. */
+    getAllotmentClassSummary: build.query<AllotmentSummary, AllotmentSummaryQuery>({
+      queryFn: (q) => fromService(() => allotmentRecordsService.summary(q)),
+      providesTags: [LIST, { type: "ObligationRecord", id: "LIST" }],
     }),
     getAllotmentRecord: build.query<AllotmentRecord, string>({
       queryFn: (id) => fromService(() => allotmentRecordsService.get(id)),
@@ -93,6 +100,7 @@ export const allotmentRecordsApi = api.injectEndpoints({
 export const {
   useGetAllotmentRecordsQuery,
   useGetAllotmentRecordTotalsQuery,
+  useGetAllotmentClassSummaryQuery,
   useGetAllotmentRecordQuery,
   useCreateAllotmentRecordMutation,
   useUpdateAllotmentRecordMutation,

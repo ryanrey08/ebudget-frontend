@@ -63,6 +63,11 @@ module: in real mode those requests are answered by the built-in demo API (`DEMO
 | `/approvals/{requestId}` | `GET /approval-requests/{id}`, `POST …/steps/{step}/approve` (multipart `signature`, `remarks`), `POST …/reject`, `GET …/signature` | Integrated | New. Signature pad (draw or upload PNG/JPEG ≤ 1 MB) only when the step has a signatory |
 | "My pending approvals" inbox | none | Requires backend clarification | The backend has no list of approval requests (or of steps awaiting a user). Requests are reached from their record |
 
+## Obligations and Allotment Classes
+
+Integrated on the backend contract (`/obligations/*`, `/allotments/summary`, `allotment_class_id`);
+endpoints, mismatches and tests are in [ALLOTMENT_OBLIGATION_API_INTEGRATION.md](ALLOTMENT_OBLIGATION_API_INTEGRATION.md).
+
 ## Master data (new pages, permission-gated in the sidebar)
 
 | Route | Backend endpoint(s) | Status |
@@ -97,8 +102,7 @@ module: in real mode those requests are answered by the built-in demo API (`DEMO
 | Route(s) | Demo endpoints | Status | What the backend would need |
 |---|---|---|---|
 | `/dashboard` | `/dashboard/overview`, `/dashboard/recent-transactions` | Not integrated (demo data) | Summary endpoint(s); totals could later come from `meta.total_amount` of appropriations/allotments |
-| `/obligation-management` (+ `/new`, `/{id}`, `/{id}/edit`) | `/obligations/*` | Not integrated (demo data) | Obligation requests API. The approval module `obligation_request` already exists in workflows |
-| `/allotment-classes/raop`, `/raomo`, `/raoco`, `/raofe` (+ `new`, `{id}`, `edit`), `/allotment-classes/[classSlug]` | `/allotment-classes/{code}/registry`, `/allotments/registry` | Not integrated (demo data) | RAO registry (obligations per allotment class). The classes themselves are now real under Master Data |
+| `/allotment-classes/{raop,raomo,raoco,raofe}/new`, `/{id}`, `/{id}/edit` | `/allotment-classes/{code}/registry`, `/allotments/registry` | Not linked in real mode | The class list pages are now real (see docs/ALLOTMENT_OBLIGATION_API_INTEGRATION.md); their New/detail links go to Appropriations › Allotments. The old registry wizards remain for mock mode only |
 | `/bfars-reporting/bfars-1` … `bfars-11` (+ `/generate`), `/bfars-reporting/[reportId]` | `/bfars/*` | Not integrated (demo data) | Report data endpoints |
 | `/reports` catalog and history | `/reports`, `/reports/history`, `/reports/generate` | Partially integrated | Catalog/history are demo data; the new "Report datasets" card uses the real `/reports/datasets` and `/reports/shares` |
 | Header notifications | `/notifications/*` | Not integrated (demo data) | Notifications API |

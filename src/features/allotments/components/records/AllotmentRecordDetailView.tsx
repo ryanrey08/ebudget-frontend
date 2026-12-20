@@ -235,7 +235,7 @@ function Detail({ id }: { id: string }) {
       <PromptDialog
         open={dialog?.kind === "cancelRelease"}
         title={dialog?.kind === "cancelRelease" ? `Cancel ${dialog.release.tranche_label}?` : ""}
-        description="A released tranche's money goes back to the allotment."
+        description="A released tranche's money goes back to the allotment. Not possible while obligations hold its money."
         confirmLabel="Cancel tranche"
         danger
         reason={{ label: "Reason" }}
@@ -249,7 +249,7 @@ function Detail({ id }: { id: string }) {
       <PromptDialog
         open={dialog?.kind === "cancel"}
         title={`Cancel ${a.allotment_no}?`}
-        description="Cancels the allotment and every tranche. Released money goes back to the line, which can then be allotted again. This is final."
+        description="Cancels the allotment and every tranche. Released money goes back to the line, which can then be allotted again. This is final, and not possible while obligations hold its released money."
         confirmLabel="Cancel allotment"
         danger
         reason={{ label: "Reason" }}

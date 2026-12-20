@@ -1,15 +1,15 @@
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
-import type { ObligationStatus } from "../types";
+import type { ObligationRecordStatus } from "../types/records";
 
-const tones: Record<ObligationStatus, BadgeTone> = {
-  Draft: "amber",
-  "For Approval": "blue",
-  Approved: "green",
-  Released: "green",
-  Returned: "amber",
-  Cancelled: "red",
+const tones: Record<ObligationRecordStatus, BadgeTone> = {
+  draft: "gray",
+  pending: "blue",
+  rejected: "amber",
+  obligated: "green",
+  cancelled: "red",
 };
 
-export function ObligationStatusBadge({ status }: { status: ObligationStatus }) {
-  return <Badge tone={tones[status]}>{status}</Badge>;
+/** The backend's status_label on the status's colour. */
+export function ObligationStatusBadge({ status, label }: { status: ObligationRecordStatus; label?: string }) {
+  return <Badge tone={tones[status]}>{label ?? status.charAt(0).toUpperCase() + status.slice(1)}</Badge>;
 }

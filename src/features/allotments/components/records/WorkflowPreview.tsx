@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useGetApprovalWorkflowsQuery } from "@/features/approvals/services/approvalsApi";
+import type { ApprovalModule } from "@/features/approvals/types";
 import { useCan } from "@/hooks/useCan";
 import { ROUTES } from "@/lib/constants/routes";
 
@@ -49,16 +50,27 @@ export function WorkflowPreview() {
   );
 }
 
-/** The approval path as a horizontal stepper (Canva p.10 "Approval Workflow"): who prepares it, then the active workflow's steps, then Released. */
-export function WorkflowStepper({ preparedBy }: { preparedBy?: string }) {
+/**
+ * The approval path as a horizontal stepper (Canva p.10 "Approval Workflow"): who prepares it,
+ * then the active workflow's steps, then the final state (Released, or Obligated for obligations).
+ */
+export function WorkflowStepper({
+  preparedBy,
+  module = "allotment",
+  finalLabel = "Released",
+}: {
+  preparedBy?: string;
+  module?: ApprovalModule;
+  finalLabel?: string;
+}) {
   const canView = useCan("approval_workflows.view");
-  const workflows = useGetApprovalWorkflowsQuery({ module: "allotment", is_active: 1 }, { skip: !canView });
+  const workflows = useGetApprovalWorkflowsQuery({ module, is_active: 1 }, { skip: !canView });
   const active = workflows.data?.items[0];
   if (canView && workflows.isLoading) return <Skeleton className="h-20 w-full" />;
   const steps = [
     { key: "prepared", title: "Prepared by", sub: preparedBy ?? "Budget Officer" },
     ...(active?.steps ?? []).map((s) => ({ key: s.id, title: s.name, sub: s.user.name })),
-    { key: "released", title: "Released", sub: "" },
+    { key: "final", title: finalLabel, sub: "" },
   ];
   return (
     <div>
@@ -83,7 +95,9 @@ export function WorkflowStepper({ preparedBy }: { preparedBy?: string }) {
       </ol>
       {canView && !active && (
         <p className="mt-3 text-sm text-amber-700">
-          The allotment module has no active approval workflow, so tranches can be saved but not submitted.{" "}
+          {module === "obligation_request"
+            ? "Obligation requests have no active approval workflow, so obligations can be saved but not submitted."
+            : "The allotment module has no active approval workflow, so tranches can be saved but not submitted."}{" "}
           <Link href={ROUTES.approvalWorkflows} className="font-medium underline">
             Set one up
           </Link>

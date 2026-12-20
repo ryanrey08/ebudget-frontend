@@ -38,6 +38,8 @@ import { RegistryOverviewCharts } from "./RegistryOverviewCharts";
 import { RaofeCharts } from "./RaofeCharts";
 import { RegistryUacsCharts } from "./RegistryUacsCharts";
 import { RegistryStatusBadge, registryStatus } from "./RegistryStatusBadge";
+import { BackendRegistryView } from "./BackendRegistryView";
+import { isBackendData } from "@/config/api.config";
 
 type Tab = "overview" | "allotments" | "tranches" | "obligations" | "disbursements" | "balances" | "reports";
 const TABS: { value: Tab; label: string }[] = [
@@ -76,8 +78,15 @@ function statusGroup(a: Allotment, disbursed: number): StatusGroup {
   return "active";
 }
 
-/** Allotment-class page (RAOPS design): allotments, obligations, disbursements and balances for one class. */
+/**
+ * Allotment-class page (RAOPS design): allotments, obligations, disbursements and balances for one class.
+ * On the backend it shows the backend's allotments and obligations; in mock mode the demo registry.
+ */
 export function RegistryView({ meta }: { meta: AllotmentClassMeta }) {
+  return isBackendData() ? <BackendRegistryView meta={meta} /> : <DemoRegistryView meta={meta} />;
+}
+
+function DemoRegistryView({ meta }: { meta: AllotmentClassMeta }) {
   const dispatch = useAppDispatch();
   const notify = useNotify();
   const fiscalYear = useFiscalYear();
