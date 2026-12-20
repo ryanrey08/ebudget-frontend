@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   "appropriations.manage",
   "allotments.view",
   "allotments.manage",
+  "obligations.view",
+  "obligations.manage",
   "agency_profile.view",
   "agency_profile.manage",
   "approval_workflows.view",

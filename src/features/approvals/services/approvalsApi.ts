@@ -41,11 +41,20 @@ export const approvalsApi = api.injectEndpoints({
         { type: "AllotmentRecord", id: "LIST" },
         "AllotmentRecord",
         { type: "AppropriationLine", id: "LIST" },
+        // obligation_request: the last approval makes the obligation obligated.
+        { type: "ObligationRecord", id: "LIST" },
+        "ObligationRecord",
       ],
     }),
     rejectApprovalStep: build.mutation<ApprovalRequest, { id: string; stepId: string; remarks: string }>({
       queryFn: ({ id, stepId, remarks }) => fromService(() => approvalRequestsService.reject(id, stepId, remarks)),
-      invalidatesTags: (_r, _e, { id }) => [{ type: "ApprovalRequest", id }, { type: "AllotmentRecord", id: "LIST" }, "AllotmentRecord"],
+      invalidatesTags: (_r, _e, { id }) => [
+        { type: "ApprovalRequest", id },
+        { type: "AllotmentRecord", id: "LIST" },
+        "AllotmentRecord",
+        { type: "ObligationRecord", id: "LIST" },
+        "ObligationRecord",
+      ],
     }),
   }),
 });

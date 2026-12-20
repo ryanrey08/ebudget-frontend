@@ -30,6 +30,7 @@ export const api = createApi({
     "AppropriationLine",
     "GaaImport",
     "AllotmentRecord",
+    "ObligationRecord",
     "ApprovalRequest",
     "ApprovalWorkflow",
     "Signatory",

@@ -49,7 +49,7 @@ export interface ApiConfig {
   mockPersist: boolean;
   /**
    * Real mode: keep answering the modules that have no backend endpoints yet
-   * (dashboard, obligations, RAO registries, BFARS, reports, notifications,
+   * (dashboard, RAO registries, BFARS, reports, notifications,
    * profile) from the demo data instead of failing with 404. Pages using it
    * show a "demo data" notice. Default true (NEXT_PUBLIC_API_DEMO_MODULES).
    */
@@ -158,7 +158,6 @@ export const isBackendData = () => apiConfig.mode === "real";
  */
 export const DEMO_ONLY_PATHS: readonly RegExp[] = [
   /^\/dashboard(\/|$)/,
-  /^\/obligations(\/|$)/,
   /^\/allotment-classes\//, // RAO registries (the backend's classes live under /master-data)
   /^\/allotments\/registry(\/|$)/,
   /^\/allotments\/[^/]+\/registry$/,

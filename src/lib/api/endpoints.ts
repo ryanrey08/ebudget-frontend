@@ -44,6 +44,8 @@ export const BACKEND = {
   uacsObjectsFromAccounts: "/master-data/uacs-objects/from-accounts",
 
   allotments: "/allotments",
+  /** One fiscal year's allotments by allotment class (Allotment Classes dashboard). */
+  allotmentSummary: "/allotments/summary",
   allotment: (id: string) => `/allotments/${id}`,
   allotmentCancel: (id: string) => `/allotments/${id}/cancel`,
   allotmentReleases: (id: string) => `/allotments/${id}/releases`,
@@ -52,6 +54,13 @@ export const BACKEND = {
   allotmentReleaseCancel: (id: string, releaseId: string) => `/allotments/${id}/releases/${releaseId}/cancel`,
   allotmentAttachments: (id: string) => `/allotments/${id}/attachments`,
   allotmentAttachment: (id: string, attachmentId: string) => `/allotments/${id}/attachments/${attachmentId}`,
+
+  obligations: "/obligations",
+  obligation: (id: string) => `/obligations/${id}`,
+  obligationSubmit: (id: string) => `/obligations/${id}/submit`,
+  obligationCancel: (id: string) => `/obligations/${id}/cancel`,
+  obligationAttachments: (id: string) => `/obligations/${id}/attachments`,
+  obligationAttachment: (id: string, attachmentId: string) => `/obligations/${id}/attachments/${attachmentId}`,
 
   approvalRequest: (id: string) => `/approval-requests/${id}`,
   approvalStepApprove: (id: string, stepId: string) => `/approval-requests/${id}/steps/${stepId}/approve`,

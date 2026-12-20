@@ -59,10 +59,10 @@ describe("backend services", () => {
   });
 
   it("routes only the modules without backend endpoints to the demo data", () => {
-    for (const p of ["/dashboard/overview", "/obligations", "/obligations/x/workflow", "/bfars/bfars-2/saaodb", "/reports", "/reports/history", "/allotment-classes/raops/registry", "/allotments/registry", "/allotments/A1/registry", "/profile", "/notifications"]) {
+    for (const p of ["/dashboard/overview", "/bfars/bfars-2/saaodb", "/reports", "/reports/history", "/allotment-classes/raops/registry", "/allotments/registry", "/allotments/A1/registry", "/profile", "/notifications"]) {
       expect(isDemoOnlyPath(p), p).toBe(true);
     }
-    for (const p of ["/appropriations", "/allotments", "/allotments/01A/releases", "/master-data/allotment-classes", "/reports/datasets", "/reports/shares", "/users", "/approval-requests/1"]) {
+    for (const p of ["/appropriations", "/allotments", "/allotments/summary", "/obligations", "/obligations/01A/attachments", "/allotments/01A/releases", "/master-data/allotment-classes", "/reports/datasets", "/reports/shares", "/users", "/approval-requests/1"]) {
       expect(isDemoOnlyPath(p), p).toBe(false);
     }
     expect(resolveRequestSettings("/dashboard/overview", getApiSettings()).mode).toBe("mock");

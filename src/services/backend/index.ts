@@ -11,3 +11,4 @@ export { approvalWorkflowsService, approvalRequestsService } from "./approvals.s
 export { agencyProfileService, signatoriesService } from "./administration.service";
 export { accessService, reportSharingService } from "./access.service";
 export { revisedCoaService, appropriationAccountsService, uacsObjectAccountsService } from "./revised-coa.service";
+export { obligationRecordsService } from "./obligations.service";

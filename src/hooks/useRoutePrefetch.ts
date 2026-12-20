@@ -6,7 +6,6 @@ import { useFiscalYear } from "@/hooks/useFiscalYear";
 import { ROUTES } from "@/lib/constants/routes";
 import { ALLOTMENT_CLASSES } from "@/lib/constants/allotment-classes";
 import { dashboardApi } from "@/features/dashboard/services/dashboardApi";
-import { obligationsApi } from "@/features/obligation-management/services/obligationsApi";
 import { appropriationsApi } from "@/features/appropriations/services/appropriationsApi";
 import { allotmentsApi } from "@/features/allotments/services/allotmentsApi";
 import { masterDataApi } from "@/features/master-data/services/masterDataApi";
@@ -38,16 +37,7 @@ export function useRoutePrefetch() {
           dispatch(dashboardApi.util.prefetch("getRecentTransactions", { fiscalYear, limit: 6 }, opts));
           return;
         case ROUTES.obligationManagement:
-          dispatch(
-            obligationsApi.util.prefetch(
-              "getObligations",
-              { fiscalYear, tab: "", allotmentClass: "", fundSource: "", status: "", dateFrom: `${fiscalYear}-01-01`, dateTo: `${fiscalYear}-12-31`, search: "", page: 1, pageSize: 10 },
-              opts,
-            ),
-          );
-          dispatch(obligationsApi.util.prefetch("getObligationSummary", fy, opts));
-          dispatch(appropriationsApi.util.prefetch("getAppropriationLookups", undefined, opts));
-          return;
+        case ROUTES.newObligation:
         case ROUTES.appropriations:
         case ROUTES.allotments:
         case ROUTES.newAllotment:

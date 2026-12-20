@@ -109,6 +109,8 @@ export interface AllotmentRecordQuery extends BackendPageQuery {
   fiscal_year_id?: Ulid;
   appropriation_id?: number;
   organization_id?: number;
+  /** Integer id of the line's allotment class (not the code: "PS" answers 422). */
+  allotment_class_id?: number;
   status?: AllotmentRecordStatus;
   search?: string;
 }
@@ -131,4 +133,45 @@ export interface CreateAllotmentInput {
 export interface UpdateAllotmentInput {
   amount?: PesoString;
   purpose?: string;
+}
+
+/** Money figures of GET /allotments/summary, for the year and per class. */
+export interface AllotmentSummaryFigures {
+  /** Allotments that are not cancelled. */
+  allotments: number;
+  allotted_amount: PesoString;
+  released_amount: PesoString;
+  /** Obligations that reached `obligated`. */
+  obligated_amount: PesoString;
+  /** Obligations awaiting approval (drafts and rejected ones don't count). */
+  pending_obligation_amount: PesoString;
+  /** Allotted − obligated. */
+  unobligated_balance: PesoString;
+  /** Obligated ÷ allotted as a percentage string ("64.71" = 64.71%); null when nothing is allotted. */
+  utilization_rate: string | null;
+}
+
+export interface AllotmentClassSummary extends AllotmentSummaryFigures {
+  id: number;
+  code: string;
+  description: string;
+  registry_code: AllotmentRegistryCode;
+  registry_label: string;
+  is_active: boolean;
+  /** The class's allotted ÷ the year's, as a percentage string; null when nothing is allotted. */
+  share_rate: string | null;
+}
+
+/** GET /allotments/summary (AllotmentSummaryController): every class, sorted by code. */
+export interface AllotmentSummary {
+  fiscal_year_id: Ulid;
+  organization_id: number | null;
+  totals: AllotmentSummaryFigures;
+  by_allotment_class: AllotmentClassSummary[];
+}
+
+export interface AllotmentSummaryQuery {
+  fiscal_year_id: Ulid;
+  organization_id?: number;
+  is_active?: 0 | 1;
 }

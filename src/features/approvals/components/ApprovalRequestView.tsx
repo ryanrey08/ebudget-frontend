@@ -18,6 +18,7 @@ import { BackendRequired } from "@/components/backend/DataSourceNotice";
 import { PromptDialog } from "@/components/backend/PromptDialog";
 import { useNotify } from "@/hooks/useNotify";
 import { getErrorMessage } from "@/lib/api/error-handler";
+import { ROUTES } from "@/lib/constants/routes";
 import { formatDateTime } from "@/lib/utils/format";
 import { approvalRequestsService } from "@/services/backend";
 import { useAppSelector } from "@/store/hooks";
@@ -84,6 +85,12 @@ export function ApprovalRequestPanel({ requestId, backHref, compact }: { request
         {!compact && backHref && (
           <Link href={backHref} className="inline-block text-sm font-medium text-blue-600 hover:underline">
             ← Back to the record
+          </Link>
+        )}
+        {!compact && !backHref && r.module === "obligation_request" && (
+          // An obligation_request's record_id is the obligation's id.
+          <Link href={ROUTES.obligation(r.record_id)} className="inline-block text-sm font-medium text-blue-600 hover:underline">
+            Open the obligation →
           </Link>
         )}
       </CardBody>

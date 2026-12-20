@@ -55,13 +55,15 @@ export const NAVIGATION: NavItem[] = [
     label: "Obligation Management",
     icon: ClipboardList,
     href: ROUTES.obligationManagement,
+    permission: "obligations.view",
   },
   {
     id: "allotment-classes",
     label: "Allotment Classes",
     icon: Layers,
     matchPrefix: "/allotment-classes",
-    children: ALLOTMENT_CLASSES.map((c) => ({ label: c.code, href: ROUTES.allotmentClass(c.slug) })),
+    permission: "allotments.view",
+    children: ALLOTMENT_CLASSES.map((c) => ({ label: c.code, href: ROUTES.allotmentClass(c.slug), permission: "allotments.view" })),
   },
   {
     id: "bfars-reporting",
