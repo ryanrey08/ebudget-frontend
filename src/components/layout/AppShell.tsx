@@ -3,13 +3,16 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAppSelector } from "@/store/hooks";
-import { selectAuthStatus } from "@/store/slices/authSlice";
+import { selectAuthStatus, selectCurrentUser } from "@/store/slices/authSlice";
 import { selectSidebarCollapsed } from "@/store/slices/uiSlice";
 import { useGetCurrentUserQuery } from "@/features/auth/services/authApi";
 import { REDIRECT_PARAM } from "@/lib/auth/session";
 import { ROUTES } from "@/lib/constants/routes";
 import { Spinner } from "@/components/ui/Spinner";
 import { ErrorState } from "@/components/shared/ErrorState";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { requiredPermission } from "@/config/navigation";
+import { hasPermission } from "@/features/auth/utils";
 import { cn } from "@/lib/utils/cn";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
@@ -24,6 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const status = useAppSelector(selectAuthStatus);
+  const user = useAppSelector(selectCurrentUser);
   const collapsed = useAppSelector(selectSidebarCollapsed);
   const session = useGetCurrentUserQuery();
 
@@ -53,6 +57,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // Pages the sidebar hides from this user are not opened by typing their
+  // address either. UI only: the backend still answers 403 to every request.
+  const needed = requiredPermission(pathname);
+  const allowed = !needed || hasPermission(user, needed);
+
   return (
     <div className="min-h-screen">
       <a
@@ -70,7 +79,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           collapsed ? "lg:pl-20" : "lg:pl-[276px]",
         )}
       >
-        <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+        <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">{allowed ? children : (
+          <EmptyState title="You don't have access to this page" description="Your role doesn't include the permission this page needs. Ask an administrator if you need it." />
+        )}</div>
       </main>
     </div>
   );

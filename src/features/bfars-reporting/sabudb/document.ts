@@ -4,6 +4,7 @@ import type { SaaodbFilterLabels } from "../saaodb/document";
 import { OBJECT_CLASSES, longDate } from "../saaodboe/document";
 import type { ObjectClass } from "../saaodboe/types";
 import type { SabudbReport, SabudbRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 export const SABUDB_TITLE = "Statement of Approved Budget, Utilizations, Disbursements and Balances";
 
@@ -81,7 +82,7 @@ export const SABUDB_NOTES = [
 const QUARTER_TEXT: Record<string, string> = { Q1: "1st Quarter", Q2: "2nd Quarter", Q3: "3rd Quarter", Q4: "4th Quarter" };
 const peso = (v: number) => (v === 0 ? "-" : formatCurrency(v).replace("₱", ""));
 const pct = (r: number) => `${(r * 100).toFixed(2)}%`;
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = escapeHtml;
 
 const amounts = (t: SabudbTotals) => [peso(t.gaaOriginal), peso(t.supplemental), peso(approvedBudget(t)), peso(t.allotments), peso(t.obligations), peso(t.disbursements), peso(utilizations(t)), peso(balanceOf(t)), pct(utilizationRate(t))];
 const amountCells = (t: SabudbTotals) => amounts(t).map((v) => `<td class="n">${v}</td>`).join("");

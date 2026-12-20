@@ -1,6 +1,7 @@
 import { formatCurrency, formatDate, formatPercent } from "@/lib/utils/format";
 import { accomplishment, groupBy, totalsOf, utilization, type QproGroup } from "./summary";
 import type { QproReport, QproRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 export type ReportFormat = "pdf" | "excel" | "word";
 export type ReportLayout = "portrait" | "landscape";
@@ -23,7 +24,7 @@ const QUARTER_TEXT: Record<string, string> = {
 
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
 const pct = (r: number) => formatPercent(r, 2);
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = escapeHtml;
 
 /** Detail table (one row per program/activity/project). */
 export const DETAIL_HEADERS = ["#", "Code", "Program / Activity / Project", "Allotment Class", "UACS (Major)", "Physical Target", "Physical Actual", "Physical %", "Allotment", "Obligation", "Disbursement", "% Utilization", "Status"];
@@ -154,6 +155,9 @@ export function downloadFile(fileName: string, content: string | Uint8Array, mim
 export function printDocument(html: string) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
+  // The report is plain HTML: no scripts may run in it. allow-modals lets the
+  // parent open the print dialog for it.
+  frame.setAttribute("sandbox", "allow-same-origin allow-modals");
   frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
   document.body.appendChild(frame);
   const doc = frame.contentDocument;

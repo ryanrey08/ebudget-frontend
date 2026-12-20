@@ -4,6 +4,7 @@ import { lasaDate } from "../lasa/document";
 import { MONTHS } from "../mrd/document";
 import type { Quarter } from "../qpro/types";
 import type { QrrorReport, QrrorRow, RevenueClass } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 export const QRROR_TITLE = "Quarterly Report of Revenue and Other Receipts (QRROR)";
 
@@ -82,7 +83,7 @@ export interface QrrorFilterLabels {
 
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
 const dash = (v: number) => (v ? peso(v) : "-");
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = escapeHtml;
 const compact = (v: number) => formatCompactCurrency(v).replace("₱", "₱ ");
 const share = (r: number) => `${(r * 100).toFixed(2)}%`;
 const pct = (r: number | null) => (r === null ? "–" : `${r >= 0 ? "+" : ""}${(r * 100).toFixed(2)}%`);

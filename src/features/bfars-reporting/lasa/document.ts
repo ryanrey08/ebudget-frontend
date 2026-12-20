@@ -3,6 +3,7 @@ import type { XlsxCell, XlsxSheet } from "@/lib/utils/xlsx";
 import { CLASS_ORDER } from "../qpro/document";
 import { classTitle } from "../saaodb/document";
 import { LASA_STATUSES, type LasaReport, type LasaRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 /** As defined in the LASA sample workbook ("Read Me"): Balance = Allotment − Released. */
 export const balanceOf = (r: Pick<LasaTotals, "allotmentAmount" | "releasedAmount">) => r.allotmentAmount - r.releasedAmount;
@@ -74,7 +75,7 @@ export interface LasaFilterLabels {
 export const LASA_TITLE = "List of Allotments and Sub-Allotments (LASA)";
 const QUARTER_TEXT: Record<string, string> = { Q1: "1st Quarter", Q2: "2nd Quarter", Q3: "3rd Quarter", Q4: "4th Quarter" };
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = escapeHtml;
 
 // Lines that fit on a landscape A4 page: the first page also carries the title and parameters.
 const FIRST_PAGE_LINES = 27;

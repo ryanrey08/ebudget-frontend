@@ -2,6 +2,7 @@ import { formatCompactCurrency, formatCurrency, safeRatio } from "@/lib/utils/fo
 import type { XlsxCell, XlsxSheet } from "@/lib/utils/xlsx";
 import { lasaDate } from "../lasa/document";
 import type { AuoObject, AuoReport, AuoRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 export const AUO_TITLE = "Aging of Unpaid Obligations";
 
@@ -83,7 +84,7 @@ export interface AuoFilterLabels {
 }
 
 const peso = (v: number) => formatCurrency(v).replace("₱", "");
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = escapeHtml;
 const compact = (v: number) => formatCompactCurrency(v).replace("₱", "₱ ");
 
 /** Bar chart of the aging brackets (₱ millions), as in the report. */

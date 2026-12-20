@@ -21,6 +21,8 @@ import {
 export async function PUT(request: NextRequest) {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
+  // A few form fields at most: refuse anything bigger before parsing it.
+  if (Number(request.headers.get("content-length")) > 16 * 1024) return problem(413, "payload_too_large", "The request is too large.");
   const token = readSessionToken(request);
   if (!token) return problem(401, "unauthenticated", "Authentication is required.");
 

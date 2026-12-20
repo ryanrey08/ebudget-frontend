@@ -128,3 +128,23 @@ export function getBreadcrumbs(pathname: string): { label: string; href?: string
   }
   return [];
 }
+
+/**
+ * Permission needed to open a page, from the most specific navigation entry
+ * whose link is the path or one of its parents (a leaf's own permission, else
+ * its group's). Pages outside the permission-gated menu need none. UI only:
+ * the backend authorises every request itself.
+ */
+export function requiredPermission(pathname: string): Permission | undefined {
+  let best: { length: number; permission?: Permission } | undefined;
+  const consider = (href: string, permission?: Permission) => {
+    if (isActivePath(pathname, href) && (!best || href.length > best.length)) best = { length: href.length, permission };
+  };
+  for (const item of NAVIGATION) {
+    if (item.href) consider(item.href, item.permission);
+    for (const child of item.children ?? []) {
+      if ("href" in child) consider(child.href, child.permission ?? item.permission);
+    }
+  }
+  return best?.permission;
+}

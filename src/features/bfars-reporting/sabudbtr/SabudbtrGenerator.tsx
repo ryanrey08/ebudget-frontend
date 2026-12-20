@@ -200,6 +200,8 @@ export function SabudbtrGenerator() {
               <Skeleton className="m-6 h-[620px] flex-1 rounded" />
             ) : (
               <iframe
+                // Report HTML only: no scripts may run in it (the parent reads and scrolls it).
+                sandbox="allow-same-origin"
                 ref={frameRef}
                 title="BFARS 11 report preview"
                 srcDoc={doc.html.replace("</style>", `body{zoom:${zoom}}</style>`)}

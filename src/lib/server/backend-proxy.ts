@@ -85,6 +85,44 @@ const notFound = () => problem(404, "not_found", "The requested resource was not
  * from the proxy itself. A backend 401 also clears the session cookie, so the
  * route guard and the client's session-expired flow take over.
  */
+/** Largest request body passed on (uploads are 10 MB at most in the UI). */
+const DEFAULT_MAX_BODY_BYTES = 25 * 1024 * 1024;
+
+function maxBodyBytes(): number {
+  const n = Number(process.env.PROXY_MAX_BODY_BYTES);
+  return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX_BODY_BYTES;
+}
+
+/**
+ * Reads the request body, giving up (null) as soon as it passes `limit`
+ * bytes, so an oversized upload is never held in memory whole.
+ */
+async function readLimitedBody(request: NextRequest, limit: number): Promise<ArrayBuffer | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) return null;
+  if (!request.body) return new ArrayBuffer(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out.buffer;
+}
+
 export async function proxyToBackend(request: NextRequest): Promise<NextResponse> {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
@@ -111,7 +149,8 @@ export async function proxyToBackend(request: NextRequest): Promise<NextResponse
   // are passed on unchanged.
   let body: ArrayBuffer | undefined;
   if (method !== "GET" && method !== "HEAD") {
-    const buffer = await request.arrayBuffer();
+    const buffer = await readLimitedBody(request, maxBodyBytes());
+    if (buffer === null) return problem(413, "payload_too_large", "The request is too large.");
     if (buffer.byteLength > 0) body = buffer;
   }
 

@@ -37,6 +37,7 @@ import {
 } from "@/features/allotments/services/allotmentsApi";
 import { TRANCHE_TYPES, type AllotmentDetail, type AllotmentDocument, type RegistryAllotmentInput } from "@/features/allotments/types";
 import { WIZARD_STEP_FIELDS, registryWizardSchema, type RegistryWizardValues } from "../../schemas";
+import { safeHref } from "@/lib/utils/html";
 
 const STEPS = ["Allotment Details", "Line Items", "Supporting Documents", "Review and Submit"];
 const STEP_DESCRIPTIONS = [
@@ -680,7 +681,7 @@ export function DocsTable({
                 </td>
               )}
               <td className="px-3 py-2">{i + 1}</td>
-              <td className="px-3 py-2">{d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="text-blue-700 underline-offset-2 hover:underline">{d.name}</a> : d.name}</td>
+              <td className="px-3 py-2">{d.url ? <a href={safeHref(d.url)} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline-offset-2 hover:underline">{d.name}</a> : d.name}</td>
               <td className="px-3 py-2">{d.name.split(".").pop()?.toUpperCase()}</td>
               <td className="px-3 py-2 whitespace-nowrap">{formatFileSize(d.size)}</td>
               <td className="px-3 py-2">{d.category ? <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap", CATEGORY_TONES[d.category] ?? "bg-gray-100 text-gray-700")}>{d.category}</span> : "—"}</td>
@@ -689,8 +690,8 @@ export function DocsTable({
               <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(d.uploadedAt)}</td>
               <td className="px-3 py-2 pr-5">
                 <span className="flex gap-1">
-                  {d.url && <a href={d.url} target="_blank" rel="noreferrer" className="rounded p-1.5 text-blue-700 hover:bg-blue-50" aria-label={`View ${d.name}`}><Eye className="size-4" /></a>}
-                  {d.url && <a href={d.url} download={d.name} className="rounded p-1.5 text-blue-700 hover:bg-blue-50" aria-label={`Download ${d.name}`}><Download className="size-4" /></a>}
+                  {d.url && <a href={safeHref(d.url)} target="_blank" rel="noopener noreferrer" className="rounded p-1.5 text-blue-700 hover:bg-blue-50" aria-label={`View ${d.name}`}><Eye className="size-4" /></a>}
+                  {d.url && <a href={safeHref(d.url)} download={d.name} className="rounded p-1.5 text-blue-700 hover:bg-blue-50" aria-label={`Download ${d.name}`}><Download className="size-4" /></a>}
                   {onRemove && <button type="button" onClick={() => onRemove(d.id)} className="rounded p-1.5 text-brand-600 hover:bg-red-50" aria-label={`Remove ${d.name}`}><Trash2 className="size-4" /></button>}
                 </span>
               </td>

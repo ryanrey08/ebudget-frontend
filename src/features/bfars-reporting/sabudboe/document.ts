@@ -5,6 +5,7 @@ import { approvedBudget, balanceOf, sumRows, utilizationRate, utilizations, type
 import { OBJECT_CLASSES, longDate } from "../saaodboe/document";
 import type { ObjectClass } from "../saaodboe/types";
 import type { SabudboeReport, SabudboeRow } from "./types";
+import { escapeHtml } from "@/lib/utils/html";
 
 // Same formulas as BFARS 6, confirmed by the BFARS 7 sample workbook: available balance = approved budget − utilizations,
 // utilization % = utilizations ÷ approved budget, utilizations = obligations.
@@ -94,7 +95,7 @@ export interface SabudboeDocOptions {
 const QUARTER_TEXT: Record<string, string> = { Q1: "1st Quarter", Q2: "2nd Quarter", Q3: "3rd Quarter", Q4: "4th Quarter" };
 const peso = (v: number) => (Math.abs(v) < 0.005 ? "-" : formatCurrency(v).replace("₱", ""));
 const pct = (r: number) => `${(r * 100).toFixed(2)}%`;
-const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = escapeHtml;
 
 /** Statement rows that fit on one A4-landscape page with the header, parameters and table head. */
 const ROWS_PER_PAGE = 30;

@@ -26,6 +26,7 @@ import { formatDate, formatDateTime } from "@/lib/utils/format";
 import { useGetReportHistoryQuery, useGetReportsQuery } from "../services/reportsApi";
 import { REPORT_CATEGORIES, type GeneratedReport, type ReportCategory, type ReportDefinition } from "../types";
 import { GenerateReportModal } from "./GenerateReportModal";
+import { safeHref } from "@/lib/utils/html";
 
 const historyColumns: Column<GeneratedReport>[] = [
   { key: "name", header: "Report", cell: (r) => <span className="font-medium text-gray-900">{r.reportName}</span> },
@@ -127,7 +128,7 @@ export function ReportsView() {
                     </Button>
                     {r.href && (
                       <Link
-                        href={r.href}
+                        href={safeHref(r.href) ?? "#"}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50"
                       >
                         <ExternalLink className="size-3.5" /> Open

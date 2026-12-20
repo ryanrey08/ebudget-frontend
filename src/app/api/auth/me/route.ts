@@ -6,6 +6,7 @@ import {
   forwardError,
   problem,
   readSessionToken,
+  rejectCrossSite,
 } from "@/lib/server/backend-auth";
 
 /**
@@ -16,6 +17,9 @@ import {
  * route guard stops treating the visitor as signed in.
  */
 export async function GET(request: NextRequest) {
+  // Same checks as the data proxy: only the app's own scripts read the user.
+  const blocked = rejectCrossSite(request);
+  if (blocked) return blocked;
   const token = readSessionToken(request);
   if (!token) return problem(401, "unauthenticated", "Authentication is required.");
 

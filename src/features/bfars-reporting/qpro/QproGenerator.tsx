@@ -255,6 +255,8 @@ export function QproGenerator() {
                 </span>
               </div>
               <iframe
+                // Report HTML only: no scripts may run in it (the parent reads and scrolls it).
+                sandbox="allow-same-origin"
                 ref={frameRef}
                 title="BFARS 1 report preview"
                 srcDoc={frameHtml}
